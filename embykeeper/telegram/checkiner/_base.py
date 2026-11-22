@@ -135,6 +135,27 @@ class BaseBotCheckin(ABC):
         if text is None:
             return None, None
         text = str(text)
+
+        # 语义优先: 形如「获得 171 龙币 / 连签 1 天 / 当前余额 171」的消息中,
+        # 默认正则会把「连签 1 天」的 1 误当成当前积分. 当明确出现「当前余额」等
+        # 关键词时, 直接按关键词取数, 不受连签天数/日期等数字干扰.
+        current = None
+        increase = None
+        match = re.search(
+            r"(?:当前余额|当前积分|目前余额|现有余额|账户余额|余额|剩余|结余|现有积分)[^\d\n]{0,8}([\d][\d,]*(?:\.\d+)?)",
+            text,
+        )
+        if match:
+            current = self._normalize_points(match.group(1))
+        match = re.search(
+            r"(?:获得|增加|奖励|加分|\+)[^\d\n]{0,8}([\d][\d,]*(?:\.\d+)?)",
+            text,
+        )
+        if match:
+            increase = self._normalize_points(match.group(1))
+        if current is not None:
+            return current, increase
+
         pat = pattern or getattr(self, "bot_success_pat", None)
         match = None
         if pat:
