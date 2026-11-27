@@ -2,11 +2,14 @@ import asyncio
 import random
 import re
 from typing import List, Optional, Union
+from urllib.parse import parse_qs, urlparse
 
+import httpx
 from loguru import logger
 from pydantic import BaseModel, ValidationError
 from pyrogram.types import InlineKeyboardMarkup, Message
 from pyrogram.errors import MessageIdInvalid
+from pyrogram.raw.functions.messages import RequestWebView
 from pyrogram.raw.types.messages import BotCallbackAnswer
 
 from embykeeper.utils import to_iterable
@@ -128,6 +131,7 @@ class TemplateACheckinConfig(BaseModel):
     templ_quiz_keywords: Union[str, List[str]] = None  # 验证题识别关键词, 置空使用内置关键词表
     templ_quiz_local_math: Optional[bool] = None  # 纯算术题本地计算, 不消耗模型额度, 置空默认开启
     templ_quiz_use_gpt: Optional[bool] = None  # 本地算不出时调用智能模型, 置空默认开启
+    webapp_checkin: Optional[dict] = None  # WebApp 额外签到配置, 详见 _webapp_extra_checkin
     # fmt: on
 
 
@@ -141,6 +145,7 @@ class TemplateACheckin(BotCheckin):
     templ_quiz_keywords = None
     templ_quiz_local_math = True
     templ_quiz_use_gpt = True
+    webapp_checkin = None
 
     async def init(self):
         try:
@@ -186,10 +191,92 @@ class TemplateACheckin(BotCheckin):
             if self.t_config.templ_quiz_use_gpt is not None
             else self.templ_quiz_use_gpt
         )
+        self.webapp_checkin = self.t_config.webapp_checkin or self.webapp_checkin
         self._quiz_handled = set()
 
         self.log = logger.bind(scheme="telechecker", name=self.name, username=self.client.me.full_name)
         return True
+
+    async def send_checkin(self, retry=False):
+        # 先执行本 bot 的常规签到命令, 再领取 WebApp 的额外积分.
+        await super().send_checkin(retry=retry)
+        if self.webapp_checkin:
+            await self._webapp_extra_checkin()
+
+    async def _webapp_extra_checkin(self):
+        """调用用户中心 WebApp 签到接口, 领取与普通签到独立的额外积分.
+
+        配置示例 (站点配置段内):
+            webapp_checkin = { url = "https://user.090911.xyz/mini" }
+        可选字段:
+            bot_username, auth_path (默认 /api/auth/telegram),
+            checkin_path (默认 /api/user/checkin), enabled (默认 true).
+        接口幂等: 今日已签时返回 awardedNow=false, 不重复发积分.
+        本方法任何异常都只记录日志, 不影响常规签到流程.
+        """
+        cfg = self.webapp_checkin
+        if not isinstance(cfg, dict) or cfg.get("enabled") is False:
+            return
+        url = cfg.get("url")
+        if not url:
+            self.log.warning("WebApp 额外签到已启用但未配置 url, 已跳过.")
+            return
+
+        try:
+            bot_username = cfg.get("bot_username") or self.bot_username
+            bot_peer = await self.client.resolve_peer(bot_username)
+            result = await self.client.invoke(
+                RequestWebView(peer=bot_peer, bot=bot_peer, platform="ios", url=url)
+            )
+            init_data = parse_qs(urlparse(result.url).fragment).get("tgWebAppData", [""])[0]
+            if not init_data:
+                self.log.warning("WebApp 额外签到: 未获取到 tgWebAppData, 已跳过.")
+                return
+
+            scheme = urlparse(url)
+            origin = scheme._replace(path="", query="", fragment="").geturl()
+            auth_path = cfg.get("auth_path") or "/api/auth/telegram"
+            checkin_path = cfg.get("checkin_path") or "/api/user/checkin"
+            headers = {
+                "Content-Type": "application/json",
+                "Origin": origin,
+                "Referer": url,
+                "User-Agent": (
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 "
+                    "Mobile/15E148 Safari/604.1"
+                ),
+            }
+            timeout = httpx.Timeout(30)
+            async with httpx.AsyncClient(http2=True, follow_redirects=True, timeout=timeout) as http:
+                auth_resp = await http.post(
+                    f"{origin}{auth_path}", headers=headers, json={"initData": init_data}
+                )
+                if auth_resp.status_code != 200 or not auth_resp.json().get("ok"):
+                    self.log.warning(f"WebApp 额外签到失败: 鉴权未通过 (HTTP {auth_resp.status_code}).")
+                    return
+                cookies = "; ".join(f"{k}={v}" for k, v in http.cookies.items())
+                checkin_resp = await http.post(
+                    f"{origin}{checkin_path}",
+                    headers={**headers, "Cookie": cookies},
+                    json={},
+                )
+                payload = checkin_resp.json()
+                data = payload.get("data") or {}
+                if checkin_resp.status_code != 200 or not payload.get("ok"):
+                    self.log.warning(
+                        f"WebApp 额外签到失败: {payload.get('message', checkin_resp.text[:120])}"
+                    )
+                    return
+                if data.get("awardedNow"):
+                    self.log.info(
+                        f"[yellow]WebApp 额外签到成功[/]: + {data.get('reward')} 分 "
+                        f"-> {data.get('newScore')} 分."
+                    )
+                else:
+                    self.log.info(f"WebApp 额外签到: {payload.get('message', '今日已签到')}.")
+        except Exception as e:
+            self.log.warning(f"WebApp 额外签到跳过: {e.__class__.__name__}: {e}")
 
     async def _handle_quiz(self, message: Message) -> bool:
         """处理「签到验证」选择题, 返回 True 表示该消息已被消费, 不再交给基类."""
