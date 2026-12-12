@@ -238,7 +238,8 @@ class TemplateAMonitor(Monitor):
         task.add_done_callback(_cleanup)
 
     def get_unique_name(self):
-        if not self.t_config.try_register_bot:
+        # llm_register 模式同样需要唯一用户名: 名额有限, 用户名重复会注册失败.
+        if not (self.t_config.try_register_bot or self.llm_register):
             return None
         unique_name = self.config.get("unique_name", None)
         if unique_name:
