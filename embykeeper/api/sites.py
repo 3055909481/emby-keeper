@@ -110,6 +110,11 @@ OPTION_DESCRIPTIONS = {
     "at": "需要 @ 的对象",
     "only": "仅在特定条件下发送, 例如 weekends",
     "messages": "使用的语料",
+    "llm_register": "LLM 从公告解析 bot 与开注时间, 自动立即/定时抢注 (用于资讯频道)",
+    "register_username": "抢注使用的用户名, 留空则自动生成唯一名",
+    "register_password": "抢注使用的密码, 留空则随机生成",
+    "register_lead_seconds": "定时抢注提前秒数 (默认 30)",
+    "register_duration": "单个 bot 抢注轮询持续秒数 (默认 600)",
 }
 
 OPTION_TYPE_HINTS = {
@@ -160,6 +165,11 @@ OPTION_TYPE_HINTS = {
     "try_register_bot": "bool",
     "chat_max_length": "int",
     "allow_same_user": "bool",
+    "llm_register": "bool",
+    "register_username": "str",
+    "register_password": "str",
+    "register_lead_seconds": "int",
+    "register_duration": "int",
 }
 
 OPTION_CHOICE_HINTS = {
