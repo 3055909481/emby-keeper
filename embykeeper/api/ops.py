@@ -771,30 +771,62 @@ async def get_ops_overview(
         raise HTTPException(status_code=500, detail=f"Failed to build ops overview: {exc}") from exc
 
 
+def _enabled_checkin_phone_keys() -> set:
+    """返回当前实际会执行签到的 Telegram 账号 (同时含原始手机号与缓存键口径).
+
+    与 /ops/overview 的签到账号口径一致: 全局 checkiner.enabled 且账号
+    enabled 与 checkiner 均为真。历史缓存里已停用/已删除账号的残留记录
+    因此不会出现在签到看板上。
+    """
+    cfg = _load_config()
+    checkiner_enabled = (
+        bool(cfg.checkiner.enabled) if cfg.checkiner and cfg.checkiner.enabled is not None else True
+    )
+    if not checkiner_enabled:
+        return set()
+    accounts = list(cfg.telegram.account or []) if cfg.telegram else []
+    keys = set()
+    for account in accounts:
+        if not (account.enabled and account.checkiner):
+            continue
+        phone = str(account.phone or "").replace(" ", "").strip()
+        if phone:
+            keys.add(phone)
+            keys.add(phone.replace(".", "_"))
+    return keys
+
+
 def _scan_checkin_history() -> List[Dict[str, Any]]:
-    """扫描 checkin.site_history.* 缓存, 返回每个账号/站点的最新签到记录.
+    """扫描 checkin.site_history.* 缓存, 返回当前启用账号每个站点的最新签到记录.
 
     兼容两种缓存后端:
     - JSON: checkin.site_history 是一棵嵌套 dict, 而 find_by_prefix 只返回叶子键
       (例如 ...账号.站点.status), 直接 get 会拿到标量, 因此这里读取整棵子树遍历.
     - MongoDB: 每条记录是带完整键的文档, 用 find_by_prefix 扫描.
     """
+    allowed = _enabled_checkin_phone_keys()
+    if not allowed:
+        return []
+
     prefix = "checkin.site_history."
     candidates: List[Tuple[str, Dict[str, Any]]] = []
 
     root = cache.get("checkin.site_history", None)
     if isinstance(root, dict):
         for phone_key, sites in root.items():
-            if not isinstance(sites, dict):
+            if str(phone_key) not in allowed or not isinstance(sites, dict):
                 continue
             for site_key, raw in sites.items():
                 if isinstance(raw, dict) and ("status" in raw or "time" in raw):
                     candidates.append((f"{phone_key}.{site_key}", raw))
     else:
         for key in cache.find_by_prefix(prefix):
+            tail = key[len(prefix) :]
+            if tail.split(".")[0] not in allowed:
+                continue
             raw = cache.get(key, None)
             if isinstance(raw, dict) and ("status" in raw or "time" in raw):
-                candidates.append((key[len(prefix) :], raw))
+                candidates.append((tail, raw))
 
     latest: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for identity_str, raw in candidates:
