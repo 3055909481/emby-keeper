@@ -23,6 +23,7 @@ Telegram Bot ``@embykeeper_auth_bot`` 后面. 该 Bot 既是「赞助等级」�
 
 from __future__ import annotations
 
+import asyncio
 import base64
 from typing import Any, Optional, Tuple
 
@@ -108,7 +109,7 @@ class CapabilityProvider:
         content: Any,
         system: str,
     ) -> Tuple[Optional[str], Optional[str]]:
-        """发起单次 /chat/completions 请求, 返回 (答案, 来源标识)."""
+        """发起 /chat/completions 请求, 对限流做短暂退避重试, 返回 (答案, 来源标识)."""
         payload = {
             "model": model,
             "messages": [
@@ -120,22 +121,33 @@ class CapabilityProvider:
         effort = str(settings.get("llm_reasoning_effort") or "").strip()
         if effort:
             payload["reasoning_effort"] = effort
-        try:
-            async with self._client(
-                timeout=_as_float(settings.get("llm_timeout"), 40),
-                proxy=str(settings.get("llm_proxy") or ""),
-            ) as client:
-                resp = await client.post(f"{base}/chat/completions", json=payload, headers=headers)
-                resp.raise_for_status()
-                data = resp.json()
-            answer = (data["choices"][0]["message"].get("content") or "").strip()
-            if not answer:
-                log.warning(f"模型 {model} 返回空内容 (推理型模型可能把答案放在 reasoning 字段), 视为失败")
+        timeout = _as_float(settings.get("llm_timeout"), 40)
+        proxy = str(settings.get("llm_proxy") or "")
+        for attempt in range(4):
+            try:
+                async with self._client(timeout=timeout, proxy=proxy) as client:
+                    resp = await client.post(f"{base}/chat/completions", json=payload, headers=headers)
+                    resp.raise_for_status()
+                    data = resp.json()
+                answer = (data["choices"][0]["message"].get("content") or "").strip()
+                if not answer:
+                    log.warning(f"模型 {model} 返回空内容 (推理型模型可能把答案放在 reasoning 字段), 视为失败")
+                    return None, None
+                return answer, f"local:{model}"
+            except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:
+                # 免费模型 (如智谱 Flash 档) 共享并发限流, 偶发 429 / 1305 稍候即恢复;
+                # 先在当前模型上退避重试, 仍失败再由 chat() 切换备用模型.
+                retryable = isinstance(e, httpx.HTTPStatusError) and (
+                    e.response.status_code == 429 or "1305" in _http_error_detail(e)
+                )
+                if retryable and attempt < 3:
+                    delay = 1.0 * (attempt + 1)
+                    log.debug(f"模型 {model} 触发限流, {delay:.0f} 秒后重试 ({attempt + 1}/3)")
+                    await asyncio.sleep(delay)
+                    continue
+                log.warning(f"本地模型调用失败 ({model}): {_http_error_detail(e)}")
                 return None, None
-            return answer, f"local:{model}"
-        except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:
-            log.warning(f"本地模型调用失败 ({model}): {_http_error_detail(e)}")
-            return None, None
+        return None, None
 
     async def chat(
         self,
