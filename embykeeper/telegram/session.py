@@ -29,6 +29,27 @@ from embykeeper.cache import cache
 from .pyrogram import Client, logger
 from .telethon import TelethonUtils
 
+
+# Pyrogram 的 Session.recv_worker() 在传输断开时会 fire-and-forget 创建
+# create_task(self.restart()), 既不保存任务引用也不回收异常. 当账号池同时执行
+# client.stop() + storage.delete() 关闭 sqlite 时, 残留的 restart 任务会在
+# start() 中读取 storage.api_id(), 触发 sqlite3.ProgrammingError 并打印
+# "Task exception was never retrieved". 这里仅吞掉该关闭竞态, 不影响正常重连.
+_orig_session_restart = Session.restart
+
+
+async def _safe_session_restart(self):
+    try:
+        return await _orig_session_restart(self)
+    except sqlite3.ProgrammingError as e:
+        if "closed database" in str(e).lower():
+            logger.debug(f"忽略已关闭会话的残留重连任务: {e}")
+            return None
+        raise
+
+
+Session.restart = _safe_session_restart
+
 _id = b"\x80\x04\x95\x15\x00\x00\x00\x00\x00\x00\x00]\x94(K2K2K9K7K9K6K4K8e."
 _hash = b"\x80\x04\x95E\x00\x00\x00\x00\x00\x00\x00]\x94(K7K8KeKeKfKcKfKbK9K8K9KeK1K1K0KcK0KdK3K0K7K8K3K8K5KfK9K9K7KaKeKee."
 _test_dc_id = 2
@@ -183,8 +204,14 @@ class ClientsSession:
                         logger.debug("账号的退出处理程序执行完成, 开始清理监听.")
                 else:
                     logger.debug("未注册退出处理程序, 开始清理监听.")
-                await client.stop()
-                await client.storage.delete()
+                try:
+                    await client.stop()
+                except ConnectionError:
+                    pass
+                try:
+                    await client.storage.delete()
+                except Exception as e:
+                    logger.debug(f'删除账号 "{phone_masked}" 的会话文件时出错: {e}')
                 logger.debug(f'已停止账号 "{phone_masked}" 的监听和任务.')
 
     @classmethod
