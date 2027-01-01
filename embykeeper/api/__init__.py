@@ -113,7 +113,9 @@ async def _start_schedulers():
             if manager is None:
                 continue
             try:
-                instant_task = asyncio.create_task(manager.run_all(instant=True), name=f"panel-instant-{name}")
+                instant_task = asyncio.create_task(
+                    manager.run_all(instant=True), name=f"panel-instant-{name}"
+                )
                 tasks.append(instant_task)
                 logger.info(f"启动后立即执行一次: {name}")
             except Exception as exc:

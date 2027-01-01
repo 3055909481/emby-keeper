@@ -215,10 +215,14 @@ class TemplateAMonitor(Monitor):
         if bot in self._register_tasks and not self._register_tasks[bot].done():
             self.log.info(f"机器人 @{bot} 的抢注任务已在运行, 跳过重复启动.")
             return
-        username = self.register_username or getattr(self, "unique_name", None) or (
-            self.client.me.username or f"user_{self.client.me.id}"
+        username = (
+            self.register_username
+            or getattr(self, "unique_name", None)
+            or (self.client.me.username or f"user_{self.client.me.id}")
         )
-        password = self.register_password or "".join(random.choices(string.ascii_letters + string.digits, k=8))
+        password = self.register_password or "".join(
+            random.choices(string.ascii_letters + string.digits, k=8)
+        )
 
         async def runner():
             try:
@@ -245,9 +249,11 @@ class TemplateAMonitor(Monitor):
 
         task = asyncio.create_task(runner())
         self._register_tasks[bot] = task
+
         def _cleanup(t, b=bot):
             if self._register_tasks.get(b) is t:
                 self._register_tasks.pop(b, None)
+
         task.add_done_callback(_cleanup)
 
     def get_unique_name(self):

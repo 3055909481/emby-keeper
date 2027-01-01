@@ -29,7 +29,6 @@ from embykeeper.cache import cache
 from .pyrogram import Client, logger
 from .telethon import TelethonUtils
 
-
 # Pyrogram 的 Session.recv_worker() 在传输断开时会 fire-and-forget 创建
 # create_task(self.restart()), 既不保存任务引用也不回收异常. 当账号池同时执行
 # client.stop() + storage.delete() 关闭 sqlite 时, 残留的 restart 任务会在

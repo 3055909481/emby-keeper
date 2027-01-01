@@ -131,7 +131,9 @@ class CapabilityProvider:
                     data = resp.json()
                 answer = (data["choices"][0]["message"].get("content") or "").strip()
                 if not answer:
-                    log.warning(f"模型 {model} 返回空内容 (推理型模型可能把答案放在 reasoning 字段), 视为失败")
+                    log.warning(
+                        f"模型 {model} 返回空内容 (推理型模型可能把答案放在 reasoning 字段), 视为失败"
+                    )
                     return None, None
                 return answer, f"local:{model}"
             except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:

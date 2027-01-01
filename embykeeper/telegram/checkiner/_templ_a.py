@@ -302,9 +302,7 @@ class TemplateACheckin(BotCheckin):
                 if self._checkin_points is None:
                     self._checkin_points = webapp_score
                     if getattr(self, "_webapp_awarded", False):
-                        self._checkin_increase = self._normalize_points(
-                            getattr(self, "_webapp_reward", None)
-                        )
+                        self._checkin_increase = self._normalize_points(getattr(self, "_webapp_reward", None))
                 else:
                     # 同一积分体系: 当前积分取较大值, 本次增加叠加 WebApp 奖励
                     try:
@@ -312,7 +310,10 @@ class TemplateACheckin(BotCheckin):
                             self._checkin_points = webapp_score
                     except (TypeError, ValueError):
                         pass
-                    if getattr(self, "_webapp_awarded", False) and getattr(self, "_webapp_reward", None) is not None:
+                    if (
+                        getattr(self, "_webapp_awarded", False)
+                        and getattr(self, "_webapp_reward", None) is not None
+                    ):
                         try:
                             base = float(self._checkin_increase or 0)
                             self._checkin_increase = self._normalize_points(base + float(self._webapp_reward))
