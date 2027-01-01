@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import random
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 from loguru import logger
 
@@ -31,7 +31,7 @@ class SubsonicManager:
             history = []
         history.insert(
             0,
-            {"status": "success" if success else "failed", "time": datetime.now().isoformat()},
+            {"status": "success" if success else "failed", "time": datetime.now(timezone.utc).isoformat()},
         )
         cache.set(key, history[:30])
 

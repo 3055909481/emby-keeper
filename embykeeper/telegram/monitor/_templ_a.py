@@ -75,14 +75,26 @@ class TemplateAMonitor(Monitor):
         self.llm_register = bool(self.t_config.llm_register)
         self.register_username = self.t_config.register_username
         self.register_password = self.t_config.register_password
-        self.register_lead_seconds = self.t_config.register_lead_seconds or 30
-        self.register_duration = self.t_config.register_duration or 600
+        lead = self.t_config.register_lead_seconds
+        duration = self.t_config.register_duration
+        self.register_lead_seconds = 30 if lead is None else max(0, lead)
+        self.register_duration = 600 if duration is None else max(1, duration)
         self._register_tasks = {}  # bot -> asyncio.Task, 防止同一 bot 重复抢注
         if (not self.chat_keyword) and (not self.chat_user) and (not self.chat_name):
             self.log.warning(f"初始化失败: 没有定义任何监控项, 请参考教程进行配置.")
             return False
         self.log = logger.bind(scheme="telemonitor", name=self.name, username=self.client.me.full_name)
         return True
+
+    async def start(self):
+        # 监控器停止/重载时一并取消仍在轮询的抢注任务, 避免遗留任务持有已关闭的 client.
+        try:
+            return await super().start()
+        finally:
+            for task in list(self._register_tasks.values()):
+                if not task.done():
+                    task.cancel()
+            self._register_tasks.clear()
 
     async def on_trigger(self, message: Message, key, reply):
         # 先发通知
@@ -126,8 +138,9 @@ class TemplateAMonitor(Monitor):
         now = datetime.now()
         scheduled = False
 
-        # 立即抢: 公告明确已开放, 或没有明确的未来时间
-        if is_open or open_at is None or open_at <= now:
+        # 立即抢: 公告明确已开放, 或解析到的时间点已到/已过.
+        # 未识别到任何时间且公告未说已开放时不要盲抢, 避免白跑一个完整轮询周期.
+        if is_open or (open_at is not None and open_at <= now):
             self.log.bind(msg=True).info(f"公告解析: @{bot} 疑似已开放, 立即开始抢注.")
             await self._start_register_task(bot, 0, "公告显示已开放")
             scheduled = True

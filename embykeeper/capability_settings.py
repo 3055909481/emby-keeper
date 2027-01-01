@@ -17,6 +17,11 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
+try:
+    from loguru import logger
+except Exception:  # pragma: no cover - loguru 缺失时仅静默降级
+    logger = None
+
 SETTINGS_FILENAME = "capability.json"
 SETTINGS_PATH_ENV = "EK_CAPABILITY_SETTINGS_FILE"
 MASK = "********"
@@ -83,7 +88,9 @@ def _read() -> Dict[str, Any]:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
             data = CapabilitySettings(**raw).model_dump()
-        except Exception:
+        except Exception as e:
+            if logger is not None:
+                logger.warning(f"能力配置文件 {path} 无法解析, 已回退默认设置: {e}")
             data = CapabilitySettings().model_dump()
         _cache["mtime"], _cache["data"] = mtime, data
     return _cache["data"]

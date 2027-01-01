@@ -125,7 +125,7 @@ class BaseBotCheckin(ABC):
         except ValueError:
             return str(value).strip()
 
-    def _extract_points(self, text: str, pattern: str = None):
+    def _extract_points(self, text: str, pattern: str = None, semantic_only: bool = False):
         """从签到成功消息中解析 (当前积分, 本次增加).
 
         注意: 上游默认模式 ``(\\d+)[^\\d]*(\\d+)`` 的 ``[^\\d]*`` 可匹配空串,
@@ -155,6 +155,9 @@ class BaseBotCheckin(ABC):
             increase = self._normalize_points(match.group(1))
         if current is not None:
             return current, increase
+        if semantic_only:
+            # 日志兜底扫描只认明确语义, 避免把「连签 1 天」之类的数字误当积分.
+            return None, increase
 
         pat = pattern or getattr(self, "bot_success_pat", None)
         match = None
@@ -215,7 +218,7 @@ class BaseBotCheckin(ABC):
                 for log_record in reversed(list(self.ctx.log or [])):
                     message = getattr(log_record, "message", "") or ""
                     if "签到成功" in message and ("分" in message or "币" in message or ":" in message):
-                        current, increase = self._extract_points(message)
+                        current, increase = self._extract_points(message, semantic_only=True)
                         if current is not None:
                             self._checkin_points, self._checkin_increase = current, increase
                             break
@@ -225,7 +228,7 @@ class BaseBotCheckin(ABC):
             display_name = str(getattr(self, "name", None) or "").strip() or site
             record = {
                 "status": mapped,
-                "time": datetime.now().isoformat(),
+                "time": datetime.now().astimezone().isoformat(),
                 "detail": str(self.ctx.status_info or ""),
                 "points": self._normalize_points(self._checkin_points),
                 "increase": self._normalize_points(self._checkin_increase),
@@ -523,7 +526,7 @@ class BotCheckin(BaseBotCheckin):
                                 days=1
                             )
                             max_sleep = midnight - now
-                            sleep = timedelta(hours=min((self.ctx.reschedule or 0 + 1) * 1, 6))
+                            sleep = timedelta(hours=min((self.ctx.reschedule or 0) + 1, 6))
                             if sleep > max_sleep:
                                 return self.ctx.finish(RunStatus.NONEED)
                             else:
@@ -724,7 +727,13 @@ class BotCheckin(BaseBotCheckin):
                 # 解析积分供看板使用 (与日志解析相互独立, 不因缺积分影响签到)
                 current, increase = self._extract_points(text)
                 self._checkin_points, self._checkin_increase = current, increase
-                if self.bot_success_pat:
+                if current is not None:
+                    # 日志与看板使用同一份解析结果, 避免两处数字不一致
+                    if increase is not None:
+                        self.log.info(f"[yellow]签到成功[/]: + {increase} 分 -> {current} 分.")
+                    else:
+                        self.log.info(f"[yellow]签到成功[/]: 当前 {current} 分.")
+                elif self.bot_success_pat:
                     matches = re.search(self.bot_success_pat, text)
                     if matches:
                         try:

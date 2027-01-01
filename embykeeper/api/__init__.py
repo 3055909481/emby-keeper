@@ -81,7 +81,9 @@ async def _start_schedulers():
     await _ensure_config_observer()
 
     wanted = {
-        item.strip() for item in os.environ.get("EK_PANEL_TASKS", _DEFAULT_TASKS).split(",") if item.strip()
+        item.strip().lower()
+        for item in os.environ.get("EK_PANEL_TASKS", _DEFAULT_TASKS).split(",")
+        if item.strip()
     }
     if "none" in wanted:
         wanted.clear()
@@ -111,7 +113,8 @@ async def _start_schedulers():
             if manager is None:
                 continue
             try:
-                asyncio.create_task(manager.run_all(instant=True), name=f"panel-instant-{name}")
+                instant_task = asyncio.create_task(manager.run_all(instant=True), name=f"panel-instant-{name}")
+                tasks.append(instant_task)
                 logger.info(f"启动后立即执行一次: {name}")
             except Exception as exc:
                 logger.warning(f"立即执行 {name} 失败: {exc}")

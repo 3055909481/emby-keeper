@@ -1,3 +1,4 @@
+import asyncio
 import random
 from typing import Iterable, List, Optional, Union
 
@@ -77,14 +78,24 @@ class TemplateBCheckin(BotCheckin):
         self.log = logger.bind(scheme="telechecker", name=self.name, username=self.client.me.full_name)
         return True
 
-    async def send_checkin(self, **kw):
+    async def on_unexpected_text(self, message):
+        # 群组模式下任何闲聊都会进入这里, 不做智能回答, 避免消耗模型额度与误回复.
         if self.chat_name:
+            return
+        return await super().on_unexpected_text(message)
+
+    async def send_checkin(self, retry: bool = False, **kw):
+        if self.chat_name:
+            if retry and self.bot_retry_wait:
+                await asyncio.sleep(self.bot_retry_wait)
+            if self.bot_send_interval:
+                await asyncio.sleep(self.bot_send_interval)
             cmd = random.choice(to_iterable(self.bot_checkin_cmd))
             await self.send(cmd)
             if not self.t_config.wait_response:
                 await self.finish(message="群组发言已发送")
         else:
-            await super().send_checkin(**kw)
+            await super().send_checkin(retry=retry, **kw)
             if not self.t_config.wait_response:
                 await self.finish(message="签到命令已发送")
 

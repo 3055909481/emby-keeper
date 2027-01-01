@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
+from loguru import logger
 from pydantic import BaseModel, Field, ValidationError
 
 from ..config import config as config_manager
@@ -465,12 +466,27 @@ def _read_config_dict() -> Dict[str, Any]:
     return config_manager.active_source().read()
 
 
+_reload_lock = asyncio.Lock()
+_reload_tasks = set()
+
+
+async def _reload_config_serialized():
+    """串行执行配置重载: 连续保存/观察者触发时不会并发重入 config_manager."""
+    async with _reload_lock:
+        try:
+            await config_manager.reload_conf(_active_config_file())
+        except Exception as e:
+            logger.warning(f"配置重载失败: {e}")
+
+
 def _write_config_dict(cfg: Dict[str, Any]):
     config_manager.active_source().write(cfg)
     # 写盘后强制同步 config_manager 内存（watchdog awatch 不总是触发 reload）
     try:
         loop = asyncio.get_running_loop()
-        loop.create_task(config_manager.reload_conf(_active_config_file()))
+        task = loop.create_task(_reload_config_serialized())
+        _reload_tasks.add(task)
+        task.add_done_callback(_reload_tasks.discard)
     except RuntimeError:
         pass
 

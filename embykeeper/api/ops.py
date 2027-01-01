@@ -80,7 +80,9 @@ def _status_from_history(
         except ValueError:
             continue
         if stamp.tzinfo is None:
-            stamp = stamp.replace(tzinfo=timezone.utc)
+            # 旧记录是不带时区的本地时间 (datetime.now()), 按本地时区解释,
+            # 不能再当 UTC 处理, 否则会偏移 8 小时.
+            stamp = stamp.astimezone()
         stamp = stamp.astimezone(day_start.tzinfo)
         if day_start <= stamp < day_end:
             day_hits.append((stamp, record["status"]))
@@ -96,7 +98,7 @@ def _status_from_history(
         try:
             stamp = datetime.fromisoformat(latest["time"])
             if stamp.tzinfo is None:
-                stamp = stamp.replace(tzinfo=timezone.utc)
+                stamp = stamp.astimezone()
             if day_start <= stamp.astimezone(day_start.tzinfo) < day_end:
                 return latest["status"], latest["time"], None
         except ValueError:

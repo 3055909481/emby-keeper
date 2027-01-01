@@ -168,6 +168,9 @@ class ClientsSession:
                         counter.pop(p, None)
                 except (TypeError, KeyError):
                     pass
+                except Exception as e:
+                    # 单个账号清理失败不能终止看门狗, 否则账号池将不再自动回收.
+                    logger.debug(f"账号池看门狗处理异常: {e}")
 
     @classmethod
     async def clean(cls, phone: str, force: bool = False):

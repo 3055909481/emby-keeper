@@ -218,7 +218,14 @@ class CapabilityProvider:
                 data = resp.json()
             if not isinstance(data, dict):
                 return None
-            return data.get(kind) or data.get("token") or data.get("answer") or None
+            return (
+                data.get(kind)
+                or data.get("token")
+                or data.get("answer")
+                or data.get("content")
+                or data.get("cf_clearance")
+                or None
+            )
         except (httpx.HTTPError, TypeError, ValueError) as e:
             log.warning(f"自建验证码服务调用失败 ({site}): {_http_error_detail(e)}")
             return None

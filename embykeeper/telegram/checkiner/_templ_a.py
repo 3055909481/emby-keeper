@@ -1,6 +1,7 @@
 import asyncio
 import random
 import re
+from datetime import datetime
 from typing import List, Optional, Union
 from urllib.parse import parse_qs, urlparse
 
@@ -193,6 +194,11 @@ class TemplateACheckin(BotCheckin):
         )
         self.webapp_checkin = self.t_config.webapp_checkin or self.webapp_checkin
         self._quiz_handled = set()
+        # WebApp 额外签到状态 (供当日去重与看板积分合并)
+        self._webapp_done_date = None
+        self._webapp_new_score = None
+        self._webapp_reward = None
+        self._webapp_awarded = False
 
         self.log = logger.bind(scheme="telechecker", name=self.name, username=self.client.me.full_name)
         return True
@@ -220,6 +226,10 @@ class TemplateACheckin(BotCheckin):
         url = cfg.get("url")
         if not url:
             self.log.warning("WebApp 额外签到已启用但未配置 url, 已跳过.")
+            return
+        today = datetime.now().date()
+        if getattr(self, "_webapp_done_date", None) == today:
+            self.log.debug("WebApp 额外签到今日已处理, 跳过重复调用.")
             return
 
         try:
@@ -268,6 +278,12 @@ class TemplateACheckin(BotCheckin):
                         f"WebApp 额外签到失败: {payload.get('message', checkin_resp.text[:120])}"
                     )
                     return
+                self._webapp_done_date = today
+                if data.get("newScore") is not None:
+                    self._webapp_new_score = data.get("newScore")
+                self._webapp_awarded = bool(data.get("awardedNow"))
+                if self._webapp_awarded and data.get("reward") is not None:
+                    self._webapp_reward = data.get("reward")
                 if data.get("awardedNow"):
                     self.log.info(
                         f"[yellow]WebApp 额外签到成功[/]: + {data.get('reward')} 分 "
@@ -277,6 +293,34 @@ class TemplateACheckin(BotCheckin):
                     self.log.info(f"WebApp 额外签到: {payload.get('message', '今日已签到')}.")
         except Exception as e:
             self.log.warning(f"WebApp 额外签到跳过: {e.__class__.__name__}: {e}")
+
+    def _record_checkin_result(self):
+        """把 WebApp 额外签到积分合并进看板数据后, 再交给基类落盘."""
+        try:
+            webapp_score = self._normalize_points(getattr(self, "_webapp_new_score", None))
+            if webapp_score is not None:
+                if self._checkin_points is None:
+                    self._checkin_points = webapp_score
+                    if getattr(self, "_webapp_awarded", False):
+                        self._checkin_increase = self._normalize_points(
+                            getattr(self, "_webapp_reward", None)
+                        )
+                else:
+                    # 同一积分体系: 当前积分取较大值, 本次增加叠加 WebApp 奖励
+                    try:
+                        if float(webapp_score) > float(self._checkin_points):
+                            self._checkin_points = webapp_score
+                    except (TypeError, ValueError):
+                        pass
+                    if getattr(self, "_webapp_awarded", False) and getattr(self, "_webapp_reward", None) is not None:
+                        try:
+                            base = float(self._checkin_increase or 0)
+                            self._checkin_increase = self._normalize_points(base + float(self._webapp_reward))
+                        except (TypeError, ValueError):
+                            pass
+        except Exception:
+            pass
+        super()._record_checkin_result()
 
     async def _handle_quiz(self, message: Message) -> bool:
         """处理「签到验证」选择题, 返回 True 表示该消息已被消费, 不再交给基类."""

@@ -223,7 +223,7 @@ async def _run_single_account(account: EmbyAccount, description: Optional[str] =
 
 
 def _record_account_watch_result(account: EmbyAccount, success: bool, run_time: Optional[datetime] = None):
-    timestamp = (run_time or datetime.now()).isoformat()
+    timestamp = (run_time or datetime.now(timezone.utc)).isoformat()
     history = _read_account_history(account)
     history.insert(0, {"status": "success" if success else "failed", "time": timestamp})
     cache.set(_account_history_cache_key(account), history[:EMBY_ACCOUNT_HISTORY_LIMIT])

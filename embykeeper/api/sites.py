@@ -115,6 +115,11 @@ OPTION_DESCRIPTIONS = {
     "register_password": "抢注使用的密码, 留空则随机生成",
     "register_lead_seconds": "定时抢注提前秒数 (默认 30)",
     "register_duration": "单个 bot 抢注轮询持续秒数 (默认 600)",
+    "templ_quiz_enabled": "自动回答「签到验证」选择题 (默认开启)",
+    "templ_quiz_keywords": "验证题识别关键词, 留空使用内置关键词表",
+    "templ_quiz_local_math": "纯算术题本地计算, 不消耗模型额度 (默认开启)",
+    "templ_quiz_use_gpt": "本地算不出时调用智能模型 (默认开启)",
+    "webapp_checkin": 'WebApp 额外签到, 例如 {"url": "https://user.example.com/mini", "bot_username": "xxx_bot"}',
 }
 
 OPTION_TYPE_HINTS = {
@@ -170,6 +175,11 @@ OPTION_TYPE_HINTS = {
     "register_password": "str",
     "register_lead_seconds": "int",
     "register_duration": "int",
+    "templ_quiz_enabled": "bool",
+    "templ_quiz_keywords": "str|list",
+    "templ_quiz_local_math": "bool",
+    "templ_quiz_use_gpt": "bool",
+    "webapp_checkin": "dict",
 }
 
 OPTION_CHOICE_HINTS = {
@@ -550,10 +560,10 @@ def _template_options(site_type: str, kind: str) -> List[Dict[str, Any]]:
         )
         option: Dict[str, Any] = {
             "key": key,
-            "type": _annotation_name(field.annotation),
+            "type": OPTION_TYPE_HINTS.get(key, _annotation_name(field.annotation)),
             "default": configured_default,
             "effective_default": effective_default,
-            "description": field.description or comments.get(key, ""),
+            "description": field.description or OPTION_DESCRIPTIONS.get(key, "") or comments.get(key, ""),
         }
         choices = _annotation_choices(field.annotation)
         if choices:

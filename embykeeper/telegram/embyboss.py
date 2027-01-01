@@ -60,7 +60,8 @@ class EmbybossRegister:
                         self.log.warning("重新获取面板失败, 无法注册.")
                         return False
             except asyncio.CancelledError:
-                break
+                # 让取消向上传播, 外层 wait_for(timeout=...) 才能正常抛 TimeoutError 并区分「达到上限」
+                raise
             except Exception as e:
                 self.log.error(f"注册异常: {e}")
                 await asyncio.sleep(5)
@@ -115,7 +116,7 @@ class EmbybossRegister:
         async with self.client.catch_reply(panel.chat.id) as f:
             try:
                 answer: BotCallbackAnswer = await panel.click(create_button)
-                if "已关闭" in answer.message or answer.alert:
+                if "已关闭" in (answer.message or "") or answer.alert:
                     self.log.debug("未开注, 将继续监控.")
                     return False
             except (TimeoutError, MessageIdInvalid):
