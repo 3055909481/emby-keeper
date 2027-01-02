@@ -8,6 +8,7 @@ import {
   QuestionMarkCircleIcon,
 } from '@heroicons/vue/24/outline'
 import EkEmpty from '@/components/ek/EkEmpty.vue'
+import EkPageHeader from '@/components/ek/EkPageHeader.vue'
 import EkStat from '@/components/ek/EkStat.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -106,29 +107,27 @@ function statusIcon(status: StatusKind) {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <section class="overflow-hidden rounded-[24px] border border-slate-200/80 bg-gradient-to-br from-white via-slate-50 to-slate-100 shadow-[0_18px_44px_-30px_rgba(15,23,42,0.4)]">
-      <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6">
-        <div class="space-y-1.5">
-          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-primary-600">Checkin Board</p>
-          <h1 class="text-2xl font-semibold tracking-tight text-slate-950">签到看板</h1>
-          <p class="text-sm text-slate-600">各站点的签到状态与当前积分概览</p>
-        </div>
-        <div class="flex items-center gap-3">
-          <span v-if="updatedAt" class="text-xs text-slate-400">更新于 {{ updatedAt }}</span>
-          <UiButton size="sm" variant="secondary" :loading="loading" @click="fetchBoard">
-            <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
-            刷新
-          </UiButton>
-        </div>
-      </div>
-      <div class="grid grid-cols-2 gap-3 px-5 pb-5 sm:grid-cols-4 sm:px-7 sm:pb-6">
-        <EkStat label="站点总数" :value="summary.total" />
-        <EkStat label="签到成功" :value="summary.success" tone="green" />
-        <EkStat label="签到失败" :value="summary.failed" tone="red" />
-        <EkStat label="今日已签到" :value="summary.checked" tone="blue" />
-      </div>
-    </section>
+  <div class="space-y-5">
+    <EkPageHeader
+      eyebrow="Checkin Board"
+      title="签到看板"
+      subtitle="各站点的签到状态与当前积分概览"
+    >
+      <template #actions>
+        <span v-if="updatedAt" class="text-xs text-[var(--text-3)]">更新于 {{ updatedAt }}</span>
+        <UiButton size="sm" variant="secondary" :loading="loading" @click="fetchBoard">
+          <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
+          刷新
+        </UiButton>
+      </template>
+    </EkPageHeader>
+
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <EkStat label="站点总数" :value="summary.total" />
+      <EkStat label="签到成功" :value="summary.success" tone="green" />
+      <EkStat label="签到失败" :value="summary.failed" tone="red" />
+      <EkStat label="今日已签到" :value="summary.checked" tone="blue" />
+    </div>
 
     <UiCard>
       <div v-if="error" class="rounded-[16px] bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</div>

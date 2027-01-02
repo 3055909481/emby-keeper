@@ -808,8 +808,8 @@ watch([drawerOpen, detailOpen, detailTab, testRunId, formTestActive], () => {
           <UiCard v-for="account in filteredAccounts" :key="accountKey(account)" hover>
             <div class="mb-4 flex items-start justify-between gap-4">
               <div class="flex min-w-0 flex-1 items-center gap-3">
-                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[20px] bg-gradient-to-br from-orange-500 to-amber-500 shadow-lg shadow-orange-500/20">
-                  <MusicalNoteIcon class="h-6 w-6 text-white" />
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <MusicalNoteIcon class="h-5 w-5" />
                 </div>
                 <div class="min-w-0 flex-1">
                   <div class="break-words font-semibold text-slate-900">{{ account.username }}</div>

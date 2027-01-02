@@ -1043,9 +1043,9 @@ fetchSites()
               leave-to="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
             >
               <DialogPanel class="w-full max-w-md overflow-hidden rounded-[28px] border border-rose-100 bg-white shadow-[0_30px_80px_-35px_rgba(15,23,42,0.45)]">
-                <div class="bg-gradient-to-r from-rose-50 via-white to-amber-50 px-6 py-5">
+                <div class="border-b border-[var(--border)] bg-[var(--red-soft)] px-6 py-5">
                   <div class="flex items-start gap-4">
-                    <div class="flex h-12 w-12 items-center justify-center rounded-[18px] bg-rose-100 text-rose-600 ring-1 ring-rose-200">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-[10px] bg-[var(--panel)] text-[var(--red)] ring-1 ring-[var(--border)]">
                       <TrashIcon class="h-6 w-6" />
                     </div>
                     <div class="min-w-0">

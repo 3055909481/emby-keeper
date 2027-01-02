@@ -534,7 +534,7 @@ onUnmounted(() => {
           <div class="mt-3">
             <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
               <div
-                class="h-full rounded-full bg-gradient-to-r from-primary-500 to-sky-400 transition-all duration-700"
+                class="h-full rounded-full bg-[var(--accent)] transition-all duration-700"
                 :style="{ width: `${taskProgressPercent(task)}%` }"
               />
             </div>

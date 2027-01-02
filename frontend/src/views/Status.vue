@@ -151,17 +151,17 @@ const coloredTerminalHtml = computed(() => {
     .map((line) => {
       const safe = escapeHtml(line)
       if (safe.includes(' ERROR ') || safe.startsWith('ERROR') || safe.includes('] ERROR')) {
-        return `<span class="text-rose-300">${safe}</span>`
+        return `<span class="text-[var(--red)]">${safe}</span>`
       }
       if (safe.includes(' WARNING ') || safe.startsWith('WARNING') || safe.includes('] WARNING')) {
-        return `<span class="text-amber-300">${safe}</span>`
+        return `<span class="text-[var(--amber)]">${safe}</span>`
       }
       if (safe.includes(' INFO ') || safe.startsWith('INFO') || safe.includes('] INFO')) {
         return safe
-          .replace(/INFO/g, '<span class="text-sky-300">INFO</span>')
-          .replace(/Embykeeper/g, '<span class="text-emerald-300">Embykeeper</span>')
+          .replace(/INFO/g, '<span class="text-[var(--blue)]">INFO</span>')
+          .replace(/Embykeeper/g, '<span class="text-[var(--green)]">Embykeeper</span>')
       }
-      return safe.replace(/Embykeeper/g, '<span class="text-emerald-300">Embykeeper</span>')
+      return safe.replace(/Embykeeper/g, '<span class="text-[var(--green)]">Embykeeper</span>')
     })
     .join('\n')
 })
@@ -887,17 +887,17 @@ onBeforeUnmount(() => {
         >
           <pre
             v-if="activeTerminalLines.length"
-            class="min-h-full whitespace-pre-wrap break-words font-mono text-xs leading-6 text-slate-100"
+            class="min-h-full whitespace-pre-wrap break-words font-mono text-xs leading-6 text-[var(--text-2)]"
             v-html="coloredTerminalHtml"
           ></pre>
-          <div v-else class="flex h-full min-h-40 items-center justify-center text-sm text-slate-500">
+          <div v-else class="flex h-full min-h-40 items-center justify-center text-sm text-[var(--text-3)]">
             暂无可显示的日志。
           </div>
         </div>
         <button
           v-if="showScrollButton"
           type="button"
-          class="absolute bottom-5 right-5 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white transition hover:bg-white/15"
+          class="absolute bottom-5 right-5 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--panel-hover)] text-[var(--text-2)] transition hover:border-[var(--border-strong)]"
           @click="scrollToBottom()"
         >
           <span

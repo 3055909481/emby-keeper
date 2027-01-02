@@ -691,8 +691,8 @@ onBeforeUnmount(() => {
       <UiCard v-for="account in filteredAccounts" :key="account.phone" hover>
         <div class="flex items-start justify-between gap-4 mb-4">
           <div class="flex min-w-0 flex-1 items-center gap-3">
-            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[20px] bg-gradient-to-br from-sky-500 to-cyan-500 shadow-lg shadow-sky-500/20">
-              <ChatBubbleLeftRightIcon class="w-6 h-6 text-white" />
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]">
+              <ChatBubbleLeftRightIcon class="h-5 w-5" />
             </div>
             <div>
               <div class="break-all font-semibold text-slate-900">{{ account.masked_phone || account.phone }}</div>
