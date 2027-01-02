@@ -202,6 +202,9 @@ const optionSummary = (site: MonitorSiteItem): string => {
   const parts: string[] = []
   if (opts.chat_name) parts.push(`频道 ${String(opts.chat_name)}`)
   if (opts.llm_register) parts.push('LLM 抢注')
+  const ra = opts.register_accounts
+  const raCount = Array.isArray(ra) ? ra.length : typeof ra === 'string' && ra.trim() ? ra.split(',').filter(Boolean).length : 0
+  parts.push(raCount ? `指定 ${raCount} 个账号抢注` : '监听账号自抢')
   if (opts.try_register_bot) parts.push(`静态抢注 @${String(opts.try_register_bot)}`)
   if (opts.register_username) parts.push(`用户名 ${String(opts.register_username)}`)
   if (opts.register_lead_seconds !== undefined && opts.register_lead_seconds !== null) {
@@ -281,6 +284,7 @@ const resetSiteForm = () => {
   siteForm.register_lead_seconds = 30
   siteForm.register_duration = 600
   siteForm.try_register_bot = ''
+  siteForm.register_accounts = []
 }
 
 const siteForm = reactive({
@@ -294,6 +298,7 @@ const siteForm = reactive({
   register_lead_seconds: 30 as number | string,
   register_duration: 600 as number | string,
   try_register_bot: '',
+  register_accounts: [] as string[],
 })
 
 const openCreate = () => {
@@ -332,6 +337,12 @@ const openEdit = (site: MonitorSiteItem) => {
     typeof opts.register_lead_seconds === 'number' ? opts.register_lead_seconds : 30
   siteForm.register_duration = typeof opts.register_duration === 'number' ? opts.register_duration : 600
   siteForm.try_register_bot = typeof opts.try_register_bot === 'string' ? opts.try_register_bot : ''
+  const ra = opts.register_accounts
+  siteForm.register_accounts = Array.isArray(ra)
+    ? ra.map((x) => String(x).trim()).filter(Boolean)
+    : typeof ra === 'string' && ra.trim()
+      ? ra.split(',').map((x) => x.trim()).filter(Boolean)
+      : []
   formOpen.value = true
 }
 
@@ -362,6 +373,7 @@ const saveSite = async () => {
   if (Number.isFinite(duration) && duration >= 1) options.register_duration = Math.floor(duration)
   const staticBot = siteForm.try_register_bot.trim().replace(/^@/, '')
   if (staticBot) options.try_register_bot = staticBot
+  if (siteForm.register_accounts.length) options.register_accounts = [...siteForm.register_accounts]
 
   savingSite.value = true
   try {
@@ -423,12 +435,11 @@ onUnmounted(() => {
 <template>
   <div class="space-y-6">
     <!-- 页头 -->
-    <section class="overflow-hidden rounded-[24px] border border-slate-200/80 bg-gradient-to-br from-white via-slate-50 to-slate-100 shadow-[0_18px_44px_-30px_rgba(15,23,42,0.4)]">
-      <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6">
-        <div class="space-y-1.5">
-          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-primary-600">Registration Center</p>
-          <h1 class="text-2xl font-semibold tracking-tight text-slate-950">抢注与监控</h1>
-          <p class="text-sm text-slate-600">资讯频道公告自动解析 · 开注自动抢注 · 执行结果全程留痕</p>
+    <section class="ek-hero overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-6 sm:py-5">
+        <div class="space-y-1">
+          <h1 class="text-[21px] font-semibold tracking-tight text-slate-900">抢注与监控</h1>
+          <p class="text-[13.5px] text-slate-500">上半部分看抢注执行与结果，下半部分配置监听频道、抢注账号与参数</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-500">
@@ -439,10 +450,6 @@ onUnmounted(() => {
           <UiButton size="sm" variant="secondary" :loading="loading" @click="fetchTasks()">
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             刷新
-          </UiButton>
-          <UiButton size="sm" @click="openCreate">
-            <PlusIcon class="h-4 w-4" aria-hidden="true" />
-            新增监控频道
           </UiButton>
         </div>
       </div>
@@ -516,6 +523,7 @@ onUnmounted(() => {
               {{ task.reason }}
             </span>
           </div>
+          <p class="mt-2.5 text-xs text-slate-500">执行账号：<span class="font-mono">{{ task.account || '监听账号' }}</span></p>
           <div class="mt-3">
             <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
               <div
@@ -571,6 +579,9 @@ onUnmounted(() => {
               </span>
               <b class="text-sm text-slate-900">@{{ task.bot }}</b>
               <span class="font-mono text-xs text-slate-400">{{ task.username || '—' }}</span>
+              <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600" title="执行抢注的账号">
+                账号 {{ task.account || '—' }}
+              </span>
               <span class="text-xs text-slate-400">{{ formatTime(task.started_at || task.created_at) }}</span>
             </div>
             <p class="mt-1 text-xs leading-5 text-slate-500">
@@ -632,7 +643,9 @@ onUnmounted(() => {
                 @change="toggleAccountMonitor(account, $event)"
               />
             </div>
-            <p class="text-[11px] text-slate-400">停用的账号需先在「Telegram 账号」页启用后才能参与监控。</p>
+            <p class="text-[11px] text-slate-400">
+              这里的开关只控制该账号是否「监听频道消息」；真正用哪个账号去注册 Bot，由下面每个频道的「执行抢注的账号」决定。
+            </p>
           </div>
         </div>
       </div>
@@ -641,23 +654,17 @@ onUnmounted(() => {
     <!-- 监控与抢注频道 -->
     <section>
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-base font-semibold text-slate-900">监控与抢注频道</h2>
-        <UiButton size="sm" variant="secondary" @click="openCreate">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">监控与抢注频道</h2>
+          <p class="mt-0.5 text-xs text-slate-500">每个频道可单独配置监听关键词、抢注参数和由哪个账号执行抢注</p>
+        </div>
+        <UiButton size="sm" @click="openCreate">
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
           新增监控频道
         </UiButton>
       </div>
+      <EkEmpty v-if="!monitorSites.length" class="mb-3">还没有配置监控频道，点击右上角「新增监控频道」开始配置。</EkEmpty>
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <!-- 新增卡片 -->
-        <button
-          class="grid min-h-[130px] place-items-center rounded-[18px] border-[1.5px] border-dashed border-slate-200 bg-transparent text-sm text-slate-400 transition-all hover:border-primary-400 hover:bg-primary-50/40 hover:text-primary-600"
-          @click="openCreate"
-        >
-          <span class="flex flex-col items-center gap-1.5">
-            <PlusIcon class="h-6 w-6" aria-hidden="true" />
-            新增监控频道
-          </span>
-        </button>
         <!-- 频道卡 -->
         <div
           v-for="site in monitorSites"
@@ -791,6 +798,37 @@ onUnmounted(() => {
               <p class="mt-0.5 text-xs text-slate-400">解析公告中的 bot、开注时间与是否已开放，自动立即/定时抢注</p>
             </div>
             <Switch v-model="siteForm.llm_register" size="sm" aria-label="启用 LLM 抢注" />
+          </div>
+          <div class="rounded-[10px] bg-slate-50 p-4 sm:col-span-2">
+            <p class="text-sm font-medium text-slate-800">执行抢注的账号（用哪个 Telegram 号去注册）</p>
+            <p class="mt-0.5 text-xs text-slate-500">
+              不勾选任何账号时，默认由监听到公告的账号自己抢注；勾选后只用选中的账号抢注（账号之间会自动去重，不会重复抢同一个 Bot）。
+            </p>
+            <div v-if="!(data?.monitor.accounts || []).length" class="mt-3 text-xs text-slate-400">
+              还没有可用的 Telegram 账号，请先到「Telegram 账号」页添加。
+            </div>
+            <div v-else class="mt-3 grid gap-2 sm:grid-cols-2">
+              <label
+                v-for="acc in (data?.monitor.accounts || [])"
+                :key="acc.phone"
+                class="flex items-center justify-between rounded-[8px] border border-slate-200 bg-white px-3 py-2 text-sm"
+                :class="acc.enabled ? 'cursor-pointer' : 'opacity-50'"
+              >
+                <span class="flex items-center gap-2">
+                  <input
+                    v-model="siteForm.register_accounts"
+                    type="checkbox"
+                    :value="acc.phone"
+                    :disabled="!acc.enabled"
+                    class="h-4 w-4 accent-primary-600"
+                  />
+                  <span class="font-mono text-xs text-slate-800">{{ acc.phone_masked }}</span>
+                </span>
+                <span class="text-[11px]" :class="acc.enabled ? 'text-emerald-600' : 'text-slate-400'">
+                  {{ acc.enabled ? (acc.monitor ? '已启用·监听中' : '已启用') : '未启用' }}
+                </span>
+              </label>
+            </div>
           </div>
           <label class="block">
             <span class="mb-1 block text-xs font-medium text-slate-600">抢注用户名（留空自动生成唯一名）</span>

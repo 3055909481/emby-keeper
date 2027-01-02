@@ -12,8 +12,16 @@ from pyrogram.types import Message
 from . import Monitor
 from ..embyboss import EmbybossRegister
 from ..link import Link
+from ..session import ClientsSession
+from embykeeper.config import config
+from embykeeper.schema import TelegramAccount
 from ..register_state import create_task as register_create_task
 from ..register_state import update_task as register_update_task
+
+# 跨 Monitor 实例全局去重: (目标手机号数字, bot.lower()) -> asyncio.Task
+# 防止多个账号同时监听同一资讯频道时, 同一目标账号对同一 bot 被重复启动抢注.
+_GLOBAL_REG_TASKS: dict = {}
+_GLOBAL_REG_LOCK = asyncio.Lock()
 
 __ignore__ = True
 
@@ -45,6 +53,9 @@ class TemplateAMonitorConfig(BaseModel):
     register_password: Optional[str] = None  # 抢注密码, 留空则随机生成
     register_lead_seconds: Optional[int] = None  # 定时抢注提前秒数, 默认 30
     register_duration: Optional[int] = None  # 单个 bot 抢注轮询持续秒数, 默认 600
+    register_accounts: Optional[List[str]] = (
+        None  # 指定执行抢注的 Telegram 账号手机号列表, 留空则用监听账号自己
+    )
 
 
 class TemplateAMonitor(Monitor):
@@ -81,7 +92,15 @@ class TemplateAMonitor(Monitor):
         duration = self.t_config.register_duration
         self.register_lead_seconds = 30 if lead is None else max(0, lead)
         self.register_duration = 600 if duration is None else max(1, duration)
-        self._register_tasks = {}  # bot -> asyncio.Task, 防止同一 bot 重复抢注
+        self._register_tasks = {}  # (bot.lower(), phone_digits) -> asyncio.Task
+        raw_accts = self.t_config.register_accounts or []
+        if isinstance(raw_accts, str):
+            raw_accts = [x.strip() for x in raw_accts.split(",") if x.strip()]
+        self.register_accounts = []
+        for item in raw_accts:
+            digits = re.sub(r"\D", "", str(item or ""))
+            if digits and digits not in self.register_accounts:
+                self.register_accounts.append(digits)
         if (not self.chat_keyword) and (not self.chat_user) and (not self.chat_name):
             self.log.warning(f"初始化失败: 没有定义任何监控项, 请参考教程进行配置.")
             return False
@@ -94,7 +113,7 @@ class TemplateAMonitor(Monitor):
             return await super().start()
         finally:
             for task in list(self._register_tasks.values()):
-                if not task.done():
+                if task is not None and not task.done():
                     task.cancel()
             self._register_tasks.clear()
 
@@ -114,33 +133,10 @@ class TemplateAMonitor(Monitor):
             if handled:
                 return
 
-        # 传统: 静态配置 bot 抢注
+        # 传统: 静态配置 bot 抢注 (同样遵循指定的抢注账号配置, 统一进入抢注任务与结果面板)
         if self.t_config.try_register_bot:
             bot = self._normalize_bot(self.t_config.try_register_bot) or self.t_config.try_register_bot
-            username = self.unique_name or self.client.me.username or f"user_{self.client.me.id}"
-            random_code = "".join(random.choices(string.ascii_letters + string.digits, k=4))
-            task_id = register_create_task(
-                bot=bot,
-                username=username,
-                account=getattr(self.client, "phone_number", "") or "",
-                source="static",
-                reason="监控关键词触发",
-                status="running",
-                duration=None,
-            )
-            try:
-                ok = await EmbybossRegister(self.client, self.log, self.unique_name, random_code).run(bot)
-            except Exception as e:
-                register_update_task(task_id, status="failed", message=f"{e.__class__.__name__}: {e}")
-                self.log.warning(f"静态抢注 @{bot} 异常: {e.__class__.__name__}: {e}")
-            else:
-                if ok:
-                    register_update_task(task_id, status="success", message="注册成功")
-                    self.log.bind(log=True).info(f"监控器成功注册机器人 {self.t_config.try_register_bot}.")
-                else:
-                    register_update_task(
-                        task_id, status="failed", message="单次注册未成功 (未开注/无席位/已注册)"
-                    )
+            await self._dispatch_register_tasks(bot, 0, "监控关键词触发", source="static", continuous=False)
         elif reply and not self.llm_register:
             await self.client.send_message(message.chat.id, reply)
             self.log.info(f"已向 {message.chat.username or message.chat.full_name} 发送: {reply}.")
@@ -164,7 +160,7 @@ class TemplateAMonitor(Monitor):
         # 未识别到任何时间且公告未说已开放时不要盲抢, 避免白跑一个完整轮询周期.
         if is_open or (open_at is not None and open_at <= now):
             self.log.bind(msg=True).info(f"公告解析: @{bot} 疑似已开放, 立即开始抢注.")
-            await self._start_register_task(bot, 0, "公告显示已开放", source="llm")
+            await self._dispatch_register_tasks(bot, 0, "公告显示已开放", source="llm")
             scheduled = True
 
         # 定时抢: 解析到未来时间点, 提前 lead 秒启动轮询
@@ -173,7 +169,7 @@ class TemplateAMonitor(Monitor):
             self.log.bind(msg=True).info(
                 f"公告解析: @{bot} 计划 {open_at:%Y-%m-%d %H:%M} 开注, 提前 {self.register_lead_seconds} 秒抢注."
             )
-            await self._start_register_task(bot, delay, f"定时 {open_at:%Y-%m-%d %H:%M}", source="llm")
+            await self._dispatch_register_tasks(bot, delay, f"定时 {open_at:%Y-%m-%d %H:%M}", source="llm")
             scheduled = True
 
         if not scheduled:
@@ -232,73 +228,161 @@ class TemplateAMonitor(Monitor):
                 continue
         return None
 
-    async def _start_register_task(
-        self, bot: str, delay_seconds: float = 0, reason: str = "", source: str = "static"
+    @staticmethod
+    def _digits(phone) -> str:
+        return re.sub(r"\D", "", str(phone or ""))
+
+    def _current_phone_digits(self) -> str:
+        return self._digits(getattr(self.client, "phone_number", "") or "")
+
+    async def _dispatch_register_tasks(
+        self, bot: str, delay_seconds: float, reason: str, source: str, continuous: bool = True
     ):
-        """启动/复用一个 bot 的抢注轮询任务 (复用 EmbybossRegister.run_continuous)."""
-        if bot in self._register_tasks and not self._register_tasks[bot].done():
-            self.log.info(f"机器人 @{bot} 的抢注任务已在运行, 跳过重复启动.")
+        """为配置指定的目标抢注账号分派任务; 未指定则默认用当前监听账号."""
+        targets = list(self.register_accounts) or [self._current_phone_digits()]
+        for phone_digits in targets:
+            if not phone_digits:
+                continue
+            await self._start_register_task(
+                bot,
+                delay_seconds,
+                reason,
+                source=source,
+                target_phone=phone_digits,
+                continuous=continuous,
+            )
+
+    def _find_account_by_digits(self, phone_digits: str):
+        for acc in getattr(config.telegram, "account", None) or []:
+            if self._digits(getattr(acc, "phone", "")) == phone_digits:
+                return acc
+        return None
+
+    async def _start_register_task(
+        self,
+        bot: str,
+        delay_seconds: float = 0,
+        reason: str = "",
+        source: str = "static",
+        target_phone: str = "",
+        continuous: bool = True,
+    ):
+        """启动/复用一个 (目标账号, bot) 的抢注任务 (复用 EmbybossRegister).
+
+        支持通过 ClientsSession 账号池获取非监听账号的在线 client 执行抢注.
+        """
+        key = (target_phone or self._current_phone_digits(), bot.lower())
+        target_account_obj = self._find_account_by_digits(key[0])
+        if target_phone and key[0] != self._current_phone_digits() and target_account_obj is None:
+            masked = f"{key[0][:3]}******{key[0][-4:]}" if len(key[0]) > 7 else key[0]
+            self.log.warning(f"配置的抢注账号 {masked} 不在 Telegram 账号列表中, 跳过 @{bot} 抢注.")
             return
+
+        async with _GLOBAL_REG_LOCK:
+            existing = _GLOBAL_REG_TASKS.get(key)
+            if existing is not None and not existing.done():
+                self.log.info(f"目标账号对机器人 @{bot} 的抢注任务已在运行, 跳过重复启动.")
+                return
+            self._register_tasks[key] = None  # 占位, 创建后覆盖
+
         username = (
             self.register_username
             or getattr(self, "unique_name", None)
-            or (self.client.me.username or f"user_{self.client.me.id}")
+            or (self.client.me.username if self.client.me else None)
+            or f"user_{key[0][-6:] or '000000'}"
         )
         password = self.register_password or "".join(
             random.choices(string.ascii_letters + string.digits, k=8)
         )
+        account_display = (
+            TelegramAccount.get_phone_masked(key[0])
+            if key[0]
+            else (getattr(self.client, "phone_number", "") or "")
+        )
         task_id = register_create_task(
             bot=bot,
             username=username,
-            account=getattr(self.client, "phone_number", "") or "",
+            account=account_display,
             source=source,
             reason=reason,
             status="scheduled" if delay_seconds > 0 else "running",
-            duration=self.register_duration,
+            duration=self.register_duration if continuous else 180,
             delay_seconds=delay_seconds,
         )
+
+        async def _run_on_client(run_client):
+            run_log = logger.bind(
+                scheme="teleboss-register",
+                bot=bot,
+                phone=account_display,
+            )
+            register = EmbybossRegister(run_client, run_log, username, password)
+            if continuous:
+                return await asyncio.wait_for(
+                    register.run_continuous(bot, interval_seconds=1),
+                    timeout=self.register_duration,
+                )
+            return await asyncio.wait_for(register.run(bot), timeout=180)
 
         async def runner():
             try:
                 if delay_seconds > 0:
-                    self.log.info(f"机器人 @{bot} 抢注将在 {delay_seconds:.0f} 秒后开始 ({reason}).")
+                    self.log.info(
+                        f"机器人 @{bot} 抢注 ({account_display}) 将在 {delay_seconds:.0f} 秒后开始 ({reason})."
+                    )
                     await asyncio.sleep(delay_seconds)
                     register_update_task(
                         task_id,
                         status="running",
                         started_at=datetime.now().astimezone().isoformat(),
                     )
-                self.log.bind(msg=True).info(
-                    f"开始抢注 @{bot} (用户名 {username}, 持续 {self.register_duration} 秒)."
-                )
-                register = EmbybossRegister(self.client, self.log, username, password)
-                ok = await asyncio.wait_for(
-                    register.run_continuous(bot, interval_seconds=1), timeout=self.register_duration
-                )
+                self.log.bind(msg=True).info(f"开始抢注 @{bot} (账号 {account_display}, 用户名 {username}).")
+                if target_account_obj is None or key[0] == self._current_phone_digits():
+                    ok = await _run_on_client(self.client)
+                else:
+                    # 通过账号池获取目标账号的在线 client, 抢注期间持有引用防止被回收
+                    async with ClientsSession([target_account_obj]) as clients:
+                        ok = False
+                        async for _, target_client in clients:
+                            if target_client is None:
+                                continue
+                            ok = await _run_on_client(target_client)
+                            break
+                        else:
+                            raise RuntimeError("目标抢注账号未能建立会话连接")
                 if ok:
                     register_update_task(task_id, status="success", message="注册成功")
-                    self.log.bind(msg=True, log=True).info(f"抢注 @{bot} 成功!")
+                    self.log.bind(msg=True, log=True).info(f"抢注 @{bot} 成功 ({account_display})!")
                 else:
-                    register_update_task(task_id, status="failed", message="时段内未开放或无席位")
-                    self.log.info(f"抢注 @{bot} 未成功 (时段内未开放或无席位).")
+                    register_update_task(
+                        task_id, status="failed", message=f"账号 {account_display} 时段内未开放或无席位"
+                    )
+                    self.log.info(f"抢注 @{bot} 未成功 ({account_display}, 时段内未开放或无席位).")
             except asyncio.TimeoutError:
                 register_update_task(
-                    task_id, status="timeout", message=f"达到持续时间上限 ({self.register_duration} 秒)"
+                    task_id, status="timeout", message=f"达到持续时间上限 (账号 {account_display})"
                 )
-                self.log.info(f"抢注 @{bot} 达到持续时间上限, 停止轮询.")
+                self.log.info(f"抢注 @{bot} 达到持续时间上限 ({account_display}), 停止轮询.")
             except asyncio.CancelledError:
-                register_update_task(task_id, status="cancelled", message="监控停止，抢注任务被取消")
+                register_update_task(
+                    task_id, status="cancelled", message=f"任务被取消 (账号 {account_display})"
+                )
                 raise
             except Exception as e:
-                register_update_task(task_id, status="failed", message=f"{e.__class__.__name__}: {e}")
-                self.log.warning(f"抢注 @{bot} 异常: {e.__class__.__name__}: {e}")
+                register_update_task(
+                    task_id, status="failed", message=f"{e.__class__.__name__}: {e} (账号 {account_display})"
+                )
+                self.log.warning(f"抢注 @{bot} ({account_display}) 异常: {e.__class__.__name__}: {e}")
 
         task = asyncio.create_task(runner())
-        self._register_tasks[bot] = task
+        async with _GLOBAL_REG_LOCK:
+            _GLOBAL_REG_TASKS[key] = task
+            self._register_tasks[key] = task
 
-        def _cleanup(t, b=bot):
-            if self._register_tasks.get(b) is t:
-                self._register_tasks.pop(b, None)
+        def _cleanup(t, k=key):
+            self._register_tasks.pop(k, None)
+            if _GLOBAL_REG_TASKS.get(k) is t:
+                _GLOBAL_REG_TASKS.pop(k, None)
 
         task.add_done_callback(_cleanup)
 
