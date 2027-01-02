@@ -5,9 +5,10 @@ import {
   CheckCircleIcon,
   ClockIcon,
   XCircleIcon,
-  MinusCircleIcon,
   QuestionMarkCircleIcon,
 } from '@heroicons/vue/24/outline'
+import EkEmpty from '@/components/ek/EkEmpty.vue'
+import EkStat from '@/components/ek/EkStat.vue'
 import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCard from '@/components/ui/UiCard.vue'
@@ -106,14 +107,12 @@ function statusIcon(status: StatusKind) {
 
 <template>
   <div class="space-y-6">
-    <UiCard>
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <MinusCircleIcon class="h-7 w-7 text-primary-600" aria-hidden="true" />
-          <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-slate-950">签到看板</h1>
-            <p class="mt-0.5 text-sm text-slate-500">各站点的签到状态与当前积分概览</p>
-          </div>
+    <section class="overflow-hidden rounded-[24px] border border-slate-200/80 bg-gradient-to-br from-white via-slate-50 to-slate-100 shadow-[0_18px_44px_-30px_rgba(15,23,42,0.4)]">
+      <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6">
+        <div class="space-y-1.5">
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-primary-600">Checkin Board</p>
+          <h1 class="text-2xl font-semibold tracking-tight text-slate-950">签到看板</h1>
+          <p class="text-sm text-slate-600">各站点的签到状态与当前积分概览</p>
         </div>
         <div class="flex items-center gap-3">
           <span v-if="updatedAt" class="text-xs text-slate-400">更新于 {{ updatedAt }}</span>
@@ -123,35 +122,20 @@ function statusIcon(status: StatusKind) {
           </UiButton>
         </div>
       </div>
-
-      <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div class="rounded-[16px] border border-slate-200 bg-slate-50 px-4 py-3">
-          <p class="text-xs text-slate-500">站点总数</p>
-          <p class="mt-1 text-2xl font-semibold text-slate-900">{{ summary.total }}</p>
-        </div>
-        <div class="rounded-[16px] border border-emerald-200 bg-emerald-50 px-4 py-3">
-          <p class="text-xs text-emerald-600">签到成功</p>
-          <p class="mt-1 text-2xl font-semibold text-emerald-700">{{ summary.success }}</p>
-        </div>
-        <div class="rounded-[16px] border border-rose-200 bg-rose-50 px-4 py-3">
-          <p class="text-xs text-rose-600">签到失败</p>
-          <p class="mt-1 text-2xl font-semibold text-rose-700">{{ summary.failed }}</p>
-        </div>
-        <div class="rounded-[16px] border border-sky-200 bg-sky-50 px-4 py-3">
-          <p class="text-xs text-sky-600">今日已签到</p>
-          <p class="mt-1 text-2xl font-semibold text-sky-700">{{ summary.checked }}</p>
-        </div>
+      <div class="grid grid-cols-2 gap-3 px-5 pb-5 sm:grid-cols-4 sm:px-7 sm:pb-6">
+        <EkStat label="站点总数" :value="summary.total" />
+        <EkStat label="签到成功" :value="summary.success" tone="green" />
+        <EkStat label="签到失败" :value="summary.failed" tone="red" />
+        <EkStat label="今日已签到" :value="summary.checked" tone="blue" />
       </div>
-    </UiCard>
+    </section>
 
     <UiCard>
       <div v-if="error" class="rounded-[16px] bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</div>
       <div v-else-if="loading && !rows.length" class="space-y-2">
         <div v-for="n in 4" :key="n" class="h-14 animate-pulse rounded-[16px] bg-slate-100" />
       </div>
-      <div v-else-if="!rows.length" class="rounded-[16px] bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">
-        还没有签到记录。站点完成一次签到后，状态与积分会显示在这里。
-      </div>
+      <EkEmpty v-else-if="!rows.length">还没有签到记录。站点完成一次签到后，状态与积分会显示在这里。</EkEmpty>
       <div v-else class="overflow-x-auto">
         <table class="w-full min-w-[640px] text-left text-sm">
           <thead>

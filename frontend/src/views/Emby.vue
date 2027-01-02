@@ -926,10 +926,10 @@ watch([detailOpen, detailTab, testRunId, formTestActive], () => {
 
 <template>
   <div class="space-y-8">
-    <section class="overflow-hidden rounded-[30px] border border-emerald-200/70 bg-gradient-to-br from-emerald-50 via-white to-teal-50 shadow-[0_24px_80px_-40px_rgba(5,150,105,0.32)]">
+    <section class="overflow-hidden rounded-[30px] border border-slate-200/80 bg-gradient-to-br from-white via-slate-50 to-slate-100 shadow-[0_20px_60px_-32px_rgba(15,23,42,0.35)]">
       <div class="px-4 py-5 sm:px-6 sm:py-6 xl:px-8">
         <div class="space-y-5">
-          <div class="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-emerald-700 ring-1 ring-emerald-200">
+          <div class="inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-primary-600">
             <TvIcon class="h-4 w-4" aria-hidden="true" />
             Emby
           </div>

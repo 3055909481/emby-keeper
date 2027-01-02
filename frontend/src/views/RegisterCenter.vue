@@ -9,9 +9,8 @@ import {
   TrashIcon,
 } from '@heroicons/vue/24/outline'
 import Switch from '@/components/Switch.vue'
-import UiBadge from '@/components/ui/UiBadge.vue'
-import UiButton from '@/components/ui/UiButton.vue'
-import UiCard from '@/components/ui/UiCard.vue'
+import EkEmpty from '@/components/ek/EkEmpty.vue'
+import EkStat from '@/components/ek/EkStat.vue'
 import { useAuthStore } from '@/stores/auth'
 
 type TaskStatus = 'scheduled' | 'running' | 'success' | 'failed' | 'timeout' | 'cancelled' | 'interrupted' | string
@@ -91,6 +90,7 @@ const error = ref('')
 const notice = ref('')
 const updatedAt = ref<string | null>(null)
 const autoRefresh = ref(true)
+const nowTs = ref(Date.now())
 
 type BadgeVariant = 'success' | 'info' | 'error' | 'warning' | 'default'
 
@@ -124,7 +124,7 @@ const SOURCE_LABELS: Record<string, string> = {
 }
 
 const inputClass =
-  'block w-full rounded-[16px] border-0 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-primary-600 disabled:bg-slate-100 disabled:text-slate-400'
+  'block w-full rounded-[14px] border-0 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-primary-600 disabled:bg-slate-100 disabled:text-slate-400'
 
 const asMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -155,20 +155,44 @@ function formatDuration(seconds: number | null | undefined): string {
   return `${(value / 60).toFixed(1)} 分钟`
 }
 
+const botInitial = (bot: string) => (bot ? bot.charAt(0).toUpperCase() : '?')
+
+const botGradient = (bot: string) => {
+  const gradients = ['g1', 'g2', 'g3']
+  let hash = 0
+  for (let i = 0; i < bot.length; i += 1) hash = (hash * 31 + bot.charCodeAt(i)) % 997
+  return gradients[hash % gradients.length]
+}
+
+const taskElapsedSeconds = (task: RegisterTask): number => {
+  if (!task.started_at) return 0
+  const start = new Date(task.started_at).getTime()
+  if (Number.isNaN(start)) return 0
+  return Math.max(0, Math.floor((nowTs.value - start) / 1000))
+}
+
+const taskProgressPercent = (task: RegisterTask): number => {
+  const total = Number(task.duration)
+  if (!Number.isFinite(total) || total <= 0) return 100
+  return Math.min(100, Math.round((taskElapsedSeconds(task) / total) * 100))
+}
+
 const summary = computed(() => {
   const active = data.value?.active || []
   const history = data.value?.history || []
   const accounts = data.value?.monitor.accounts || []
   return {
     active: active.length,
+    running: active.filter((t) => t.status === 'running').length,
+    scheduled: active.filter((t) => t.status === 'scheduled').length,
     monitorAccounts: accounts.filter((a) => a.enabled && a.monitor).length,
+    totalAccounts: accounts.length,
     success: history.filter((t) => t.status === 'success').length,
     failed: history.filter((t) => t.status === 'failed' || t.status === 'timeout').length,
   }
 })
 
 const monitorSites = computed<MonitorSiteItem[]>(() => data.value?.monitor.sites || [])
-const customSites = computed(() => monitorSites.value.filter((s) => !s.builtin && s.kind.startsWith('templ_')))
 const builtinSites = computed(() => monitorSites.value.filter((s) => s.builtin))
 const recentRuns = computed(() => data.value?.monitor.recent_runs || [])
 
@@ -196,6 +220,7 @@ const fetchTasks = async (silent = false) => {
     const res = await auth.request<RegisterTasksResponse>('/ops/register-tasks')
     data.value = res
     updatedAt.value = new Date().toLocaleTimeString('zh-CN')
+    nowTs.value = Date.now()
   } catch (e) {
     if (!silent) error.value = asMessage(e)
   } finally {
@@ -384,6 +409,7 @@ let timer: number | undefined
 onMounted(() => {
   fetchTasks()
   timer = window.setInterval(() => {
+    nowTs.value = Date.now()
     if (autoRefresh.value) fetchTasks(true)
   }, 10000)
 })
@@ -395,49 +421,37 @@ onUnmounted(() => {
 
 <template>
   <div class="space-y-6">
-    <UiCard>
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <ClockIcon class="h-7 w-7 text-primary-600" aria-hidden="true" />
-          <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-slate-950">抢注与监控</h1>
-            <p class="mt-0.5 text-sm text-slate-500">
-              配置资讯频道监控与自动抢注，查看抢注任务执行情况与结果
-            </p>
-          </div>
+    <!-- 页头 -->
+    <section class="overflow-hidden rounded-[24px] border border-slate-200/80 bg-gradient-to-br from-white via-slate-50 to-slate-100 shadow-[0_18px_44px_-30px_rgba(15,23,42,0.4)]">
+      <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-7 sm:py-6">
+        <div class="space-y-1.5">
+          <p class="text-xs font-semibold uppercase tracking-[0.2em] text-primary-600">Registration Center</p>
+          <h1 class="text-2xl font-semibold tracking-tight text-slate-950">抢注与监控</h1>
+          <p class="text-sm text-slate-600">资讯频道公告自动解析 · 开注自动抢注 · 执行结果全程留痕</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <label class="flex cursor-pointer items-center gap-2 text-xs text-slate-500">
             <Switch v-model="autoRefresh" size="sm" aria-label="自动刷新" />
-            每 10 秒自动刷新
+            10s 自动刷新
           </label>
           <span v-if="updatedAt" class="text-xs text-slate-400">更新于 {{ updatedAt }}</span>
           <UiButton size="sm" variant="secondary" :loading="loading" @click="fetchTasks()">
             <ArrowPathIcon class="h-4 w-4" aria-hidden="true" />
             刷新
           </UiButton>
+          <UiButton size="sm" @click="openCreate">
+            <PlusIcon class="h-4 w-4" aria-hidden="true" />
+            新增监控频道
+          </UiButton>
         </div>
       </div>
-
-      <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div class="rounded-[16px] border border-slate-200 bg-slate-50 px-4 py-3">
-          <p class="text-xs text-slate-500">当前抢注任务</p>
-          <p class="mt-1 text-2xl font-semibold text-slate-900">{{ summary.active }}</p>
-        </div>
-        <div class="rounded-[16px] border border-sky-200 bg-sky-50 px-4 py-3">
-          <p class="text-xs text-sky-600">启用监控的账号</p>
-          <p class="mt-1 text-2xl font-semibold text-sky-700">{{ summary.monitorAccounts }}</p>
-        </div>
-        <div class="rounded-[16px] border border-emerald-200 bg-emerald-50 px-4 py-3">
-          <p class="text-xs text-emerald-600">抢注成功</p>
-          <p class="mt-1 text-2xl font-semibold text-emerald-700">{{ summary.success }}</p>
-        </div>
-        <div class="rounded-[16px] border border-rose-200 bg-rose-50 px-4 py-3">
-          <p class="text-xs text-rose-600">失败 / 超时</p>
-          <p class="mt-1 text-2xl font-semibold text-rose-700">{{ summary.failed }}</p>
-        </div>
+      <div class="grid grid-cols-2 gap-3 px-5 pb-5 sm:grid-cols-4 sm:px-7 sm:pb-6">
+        <EkStat label="进行中任务" :value="summary.active" :sub="`${summary.running} 抢注中 · ${summary.scheduled} 等待定时`" tone="blue" />
+        <EkStat label="监控账号" :value="`${summary.monitorAccounts} / ${summary.totalAccounts}`" sub="账号需启用后才参与监控" tone="purple" />
+        <EkStat label="抢注成功" :value="summary.success" sub="历史累计" tone="green" />
+        <EkStat label="失败 / 超时" :value="summary.failed" sub="多因未开注或席位不足" tone="red" />
       </div>
-    </UiCard>
+    </section>
 
     <div v-if="error" class="rounded-[16px] bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</div>
     <div v-if="notice" class="rounded-[16px] bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ notice }}</div>
@@ -451,190 +465,299 @@ onUnmounted(() => {
     </div>
 
     <!-- 当前抢注任务 -->
-    <UiCard>
-      <div class="mb-4 flex items-center justify-between gap-3">
-        <div>
-          <h2 class="text-base font-semibold text-slate-900">当前抢注任务</h2>
-          <p class="mt-0.5 text-xs text-slate-500">等待定时或正在轮询注册的任务</p>
+    <section>
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-base font-semibold text-slate-900">当前抢注任务</h2>
+        <span class="text-xs text-slate-400">等待定时或正在轮询注册的实时任务</span>
+      </div>
+      <EkEmpty v-if="!(data?.active || []).length">
+        当前没有进行中的抢注任务。资讯频道公告解析到开注信息后，任务会自动出现在这里。
+      </EkEmpty>
+      <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div
+          v-for="task in data?.active || []"
+          :key="task.id"
+          class="rounded-[18px] border border-slate-200/80 bg-white p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-22px_rgba(15,23,42,0.4)]"
+        >
+          <div class="flex items-center gap-3">
+            <div
+              :class="[
+                'grid h-10 w-10 shrink-0 place-items-center rounded-[13px] text-base font-bold text-white',
+                botGradient(task.bot),
+              ]"
+            >
+              {{ botInitial(task.bot) }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-slate-900">@{{ task.bot }}</p>
+              <p class="mt-0.5 truncate font-mono text-xs text-slate-400">{{ task.username || '自动用户名' }}</p>
+            </div>
+            <span
+              v-if="task.status === 'running'"
+              class="ek-pulse-dot h-2.5 w-2.5 rounded-full bg-sky-500 text-sky-500"
+              title="抢注中"
+            />
+            <ClockIcon v-else-if="task.status === 'scheduled'" class="h-5 w-5 text-amber-500" aria-hidden="true" />
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            <span
+              :class="[
+                'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium',
+                task.status === 'running' ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-700',
+              ]"
+            >
+              {{ taskStatusMeta(task.status).label }}
+            </span>
+            <span class="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+              {{ SOURCE_LABELS[task.source] || task.source || '—' }}
+            </span>
+            <span v-if="task.reason" class="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">
+              {{ task.reason }}
+            </span>
+          </div>
+          <div class="mt-3">
+            <div class="h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                class="h-full rounded-full bg-gradient-to-r from-primary-500 to-sky-400 transition-all duration-700"
+                :style="{ width: `${taskProgressPercent(task)}%` }"
+              />
+            </div>
+            <div class="mt-1.5 flex justify-between text-[11px] text-slate-400">
+              <span v-if="task.status === 'scheduled'">计划 {{ formatTime(task.scheduled_at) }}</span>
+              <span v-else>已轮询 {{ taskElapsedSeconds(task) }}s</span>
+              <span v-if="task.duration">上限 {{ task.duration }}s</span>
+            </div>
+          </div>
         </div>
       </div>
-      <div
-        v-if="!(data?.active || []).length"
-        class="rounded-[16px] bg-slate-50 px-4 py-8 text-center text-sm text-slate-500"
-      >
-        当前没有进行中的抢注任务。资讯频道公告解析到开注信息后，任务会自动出现在这里。
-      </div>
-      <div v-else class="overflow-x-auto">
-        <table class="w-full min-w-[720px] text-left text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
-              <th class="px-3 py-3 font-medium">状态</th>
-              <th class="px-3 py-3 font-medium">目标 Bot</th>
-              <th class="px-3 py-3 font-medium">用户名</th>
-              <th class="px-3 py-3 font-medium">来源 / 原因</th>
-              <th class="px-3 py-3 font-medium">计划开始</th>
-              <th class="px-3 py-3 font-medium">实际开始</th>
-              <th class="px-3 py-3 font-medium">持续</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="task in data?.active || []" :key="task.id" class="hover:bg-slate-50/70">
-              <td class="px-3 py-3">
-                <UiBadge :variant="taskStatusMeta(task.status).variant" size="sm">
-                  {{ taskStatusMeta(task.status).label }}
-                </UiBadge>
-              </td>
-              <td class="px-3 py-3 font-mono text-xs text-slate-800">@{{ task.bot }}</td>
-              <td class="px-3 py-3 font-mono text-xs text-slate-600">{{ task.username || '—' }}</td>
-              <td class="px-3 py-3">
-                <p class="text-xs text-slate-600">{{ SOURCE_LABELS[task.source] || task.source || '—' }}</p>
-                <p class="mt-0.5 text-xs text-slate-400">{{ task.reason || '—' }}</p>
-              </td>
-              <td class="px-3 py-3 text-xs text-slate-500">{{ formatTime(task.scheduled_at) }}</td>
-              <td class="px-3 py-3 text-xs text-slate-500">{{ formatTime(task.started_at) }}</td>
-              <td class="px-3 py-3 text-xs text-slate-500">
-                {{ task.duration ? `${task.duration} 秒` : '—' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </UiCard>
+    </section>
 
-    <!-- 执行结果 -->
-    <UiCard>
-      <div class="mb-4">
+    <!-- 抢注结果时间线 -->
+    <section>
+      <div class="mb-3 flex items-center justify-between">
         <h2 class="text-base font-semibold text-slate-900">抢注结果</h2>
-        <p class="mt-0.5 text-xs text-slate-500">最近 50 条已结束的抢注记录（保存在缓存，重启后仍可查看）</p>
+        <span class="text-xs text-slate-400">最近 50 条已结束的记录（缓存持久化，重启不丢失）</span>
       </div>
-      <div
-        v-if="!(data?.history || []).length"
-        class="rounded-[16px] bg-slate-50 px-4 py-8 text-center text-sm text-slate-500"
-      >
-        还没有抢注结果记录。
+      <div class="rounded-[20px] border border-slate-200/80 bg-white p-5">
+        <EkEmpty v-if="!(data?.history || []).length">还没有抢注结果记录。</EkEmpty>
+        <div v-else class="relative pl-7">
+          <span class="absolute bottom-2 left-[9px] top-2 w-0.5 rounded bg-slate-200/80" aria-hidden="true" />
+          <div v-for="task in (data?.history || []).slice(0, 20)" :key="task.id" class="relative py-2.5">
+            <span
+              class="absolute -left-7 top-4 h-3 w-3 rounded-full border-[3px] border-white"
+              :class="{
+                'bg-emerald-500': task.status === 'success',
+                'bg-rose-500': task.status === 'failed',
+                'bg-amber-400': task.status === 'timeout',
+                'bg-slate-300': task.status === 'cancelled' || task.status === 'interrupted',
+              }"
+              aria-hidden="true"
+            />
+            <div class="flex flex-wrap items-center gap-2">
+              <span
+                :class="[
+                  'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium',
+                  task.status === 'success'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : task.status === 'failed'
+                      ? 'bg-rose-50 text-rose-700'
+                      : task.status === 'timeout'
+                        ? 'bg-amber-50 text-amber-700'
+                        : 'bg-slate-100 text-slate-500',
+                ]"
+              >
+                {{ taskStatusMeta(task.status).label }}
+              </span>
+              <b class="text-sm text-slate-900">@{{ task.bot }}</b>
+              <span class="font-mono text-xs text-slate-400">{{ task.username || '—' }}</span>
+              <span class="text-xs text-slate-400">{{ formatTime(task.started_at || task.created_at) }}</span>
+            </div>
+            <p class="mt-1 text-xs leading-5 text-slate-500">
+              {{ task.message || '—' }}
+              <span class="text-slate-300">·</span>
+              {{ SOURCE_LABELS[task.source] || task.source || '—' }}
+              <template v-if="task.reason"> · {{ task.reason }}</template>
+            </p>
+          </div>
+        </div>
       </div>
-      <div v-else class="overflow-x-auto">
-        <table class="w-full min-w-[860px] text-left text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
-              <th class="px-3 py-3 font-medium">状态</th>
-              <th class="px-3 py-3 font-medium">目标 Bot</th>
-              <th class="px-3 py-3 font-medium">用户名</th>
-              <th class="px-3 py-3 font-medium">账号</th>
-              <th class="px-3 py-3 font-medium">来源 / 原因</th>
-              <th class="px-3 py-3 font-medium">开始</th>
-              <th class="px-3 py-3 font-medium">结束</th>
-              <th class="px-3 py-3 font-medium">结果说明</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="task in data?.history || []" :key="task.id" class="hover:bg-slate-50/70">
-              <td class="px-3 py-3">
-                <UiBadge :variant="taskStatusMeta(task.status).variant" size="sm">
-                  {{ taskStatusMeta(task.status).label }}
-                </UiBadge>
-              </td>
-              <td class="px-3 py-3 font-mono text-xs text-slate-800">@{{ task.bot }}</td>
-              <td class="px-3 py-3 font-mono text-xs text-slate-600">{{ task.username || '—' }}</td>
-              <td class="px-3 py-3 font-mono text-xs text-slate-500">{{ task.account || '—' }}</td>
-              <td class="px-3 py-3">
-                <p class="text-xs text-slate-600">{{ SOURCE_LABELS[task.source] || task.source || '—' }}</p>
-                <p class="mt-0.5 text-xs text-slate-400">{{ task.reason || '—' }}</p>
-              </td>
-              <td class="px-3 py-3 text-xs text-slate-500">{{ formatTime(task.started_at || task.created_at) }}</td>
-              <td class="px-3 py-3 text-xs text-slate-500">{{ formatTime(task.finished_at) }}</td>
-              <td class="px-3 py-3 text-xs text-slate-600">{{ task.message || '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </UiCard>
+    </section>
 
     <!-- 监控配置 -->
-    <UiCard>
-      <div class="mb-4">
+    <section>
+      <div class="mb-3 flex items-center justify-between">
         <h2 class="text-base font-semibold text-slate-900">监控配置</h2>
-        <p class="mt-0.5 text-xs text-slate-500">
-          总开关与账号开关实时生效；修改后请刷新账号列表或配置，监控器会自动按新配置收敛
-        </p>
+        <span class="text-xs text-slate-400">总开关与账号开关实时生效</span>
       </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-slate-200 bg-slate-50 px-4 py-3">
-        <div>
-          <p class="text-sm font-medium text-slate-900">启用群组监控模块</p>
-          <p class="mt-0.5 text-xs text-slate-500">
-            关闭后所有账号的监控任务停止，抢注也不会由公告触发
-          </p>
+      <div class="rounded-[20px] border border-slate-200/80 bg-white p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-slate-50 px-4 py-3">
+          <div>
+            <p class="text-sm font-medium text-slate-900">启用群组监控模块</p>
+            <p class="mt-0.5 text-xs text-slate-400">关闭后所有账号的监控任务停止，抢注也不会由公告触发</p>
+          </div>
+          <Switch
+            :model-value="data?.module_switches.monitor_enabled ?? false"
+            :disabled="savingSwitch"
+            aria-label="启用群组监控模块"
+            @change="saveModuleSwitch('monitor_enabled', $event)"
+          />
         </div>
-        <Switch
-          :model-value="data?.module_switches.monitor_enabled ?? false"
-          :disabled="savingSwitch"
-          aria-label="启用群组监控模块"
-          @change="saveModuleSwitch('monitor_enabled', $event)"
-        />
-      </div>
 
-      <div class="mt-4">
-        <p class="mb-2 text-sm font-medium text-slate-900">账号监控开关</p>
-        <div
-          v-if="!(data?.monitor.accounts || []).length"
-          class="rounded-[16px] bg-slate-50 px-4 py-6 text-center text-sm text-slate-500"
-        >
-          还没有 Telegram 账号，请先到「Telegram 账号」页添加。
-        </div>
-        <div v-else class="overflow-x-auto">
-          <table class="w-full min-w-[520px] text-left text-sm">
-            <thead>
-              <tr class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
-                <th class="px-3 py-2 font-medium">账号</th>
-                <th class="px-3 py-2 font-medium">账号状态</th>
-                <th class="px-3 py-2 font-medium">参与监控</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="account in data?.monitor.accounts || []" :key="account.phone">
-                <td class="px-3 py-2.5 font-mono text-xs text-slate-700">{{ account.phone_masked }}</td>
-                <td class="px-3 py-2.5">
-                  <UiBadge :variant="account.enabled ? 'success' : 'default'" size="sm">
-                    {{ account.enabled ? '已启用' : '已停用' }}
-                  </UiBadge>
-                </td>
-                <td class="px-3 py-2.5">
-                  <Switch
-                    :model-value="account.monitor"
-                    :disabled="savingAccount === account.phone || !account.enabled"
-                    size="sm"
-                    :aria-label="`${account.phone_masked} 监控开关`"
-                    @change="toggleAccountMonitor(account, $event)"
-                  />
-                  <span v-if="!account.enabled" class="ml-2 text-xs text-slate-400">需先在 Telegram 账号页启用</span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="mt-4">
+          <p class="mb-2 text-sm font-medium text-slate-900">账号监控开关</p>
+          <EkEmpty v-if="!(data?.monitor.accounts || []).length">
+            还没有 Telegram 账号，请先到「Telegram 账号」页添加。
+          </EkEmpty>
+          <div v-else class="space-y-2">
+            <div
+              v-for="account in data?.monitor.accounts || []"
+              :key="account.phone"
+              class="flex items-center gap-3 rounded-[14px] border border-slate-200/80 bg-white px-4 py-2.5"
+            >
+              <div class="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-primary-50 text-sm font-bold text-primary-600">
+                {{ account.phone_masked.slice(-2) }}
+              </div>
+              <div class="min-w-0 flex-1">
+                <b class="font-mono text-xs text-slate-800">{{ account.phone_masked }}</b>
+                <span class="ml-2 text-xs" :class="account.enabled ? 'text-emerald-600' : 'text-slate-400'">
+                  {{ account.enabled ? '已启用' : '已停用' }}
+                </span>
+              </div>
+              <Switch
+                :model-value="account.monitor"
+                :disabled="savingAccount === account.phone || !account.enabled"
+                size="sm"
+                :aria-label="`${account.phone_masked} 监控开关`"
+                @change="toggleAccountMonitor(account, $event)"
+              />
+            </div>
+            <p class="text-[11px] text-slate-400">停用的账号需先在「Telegram 账号」页启用后才能参与监控。</p>
+          </div>
         </div>
       </div>
-    </UiCard>
+    </section>
 
-    <!-- 监控与抢注站点 -->
-    <UiCard>
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="text-base font-semibold text-slate-900">监控与抢注频道</h2>
-          <p class="mt-0.5 text-xs text-slate-500">
-            使用 templ_a 模板监听资讯频道或群组：收到关键词消息后由 LLM 解析公告并自动定时抢注
-          </p>
-        </div>
-        <UiButton size="sm" @click="openCreate">
+    <!-- 监控与抢注频道 -->
+    <section>
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-semibold text-slate-900">监控与抢注频道</h2>
+        <UiButton size="sm" variant="secondary" @click="openCreate">
           <PlusIcon class="h-4 w-4" aria-hidden="true" />
           新增监控频道
         </UiButton>
       </div>
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <!-- 新增卡片 -->
+        <button
+          class="grid min-h-[130px] place-items-center rounded-[18px] border-[1.5px] border-dashed border-slate-200 bg-transparent text-sm text-slate-400 transition-all hover:border-primary-400 hover:bg-primary-50/40 hover:text-primary-600"
+          @click="openCreate"
+        >
+          <span class="flex flex-col items-center gap-1.5">
+            <PlusIcon class="h-6 w-6" aria-hidden="true" />
+            新增监控频道
+          </span>
+        </button>
+        <!-- 频道卡 -->
+        <div
+          v-for="site in monitorSites"
+          :key="site.name"
+          class="rounded-[18px] border border-slate-200/80 bg-white p-4 transition-all hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-22px_rgba(15,23,42,0.4)]"
+        >
+          <div class="flex items-center gap-3">
+            <div
+              :class="[
+                'grid h-10 w-10 shrink-0 place-items-center rounded-[13px] text-base font-bold text-white',
+                botGradient(site.bot || site.name),
+              ]"
+            >
+              {{ botInitial(site.bot || site.name) }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-slate-900">@{{ site.bot || site.name }}</p>
+              <p class="mt-0.5 truncate text-[11px] text-slate-400">
+                {{ site.builtin ? '内置监控站点' : site.in_site_list ? '监控已启用' : '未加入站点列表' }}
+              </p>
+            </div>
+            <Switch
+              v-if="!site.builtin"
+              :model-value="site.in_site_list"
+              disabled
+              size="sm"
+              :aria-label="`${site.name} 启用状态`"
+            />
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            <span class="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">{{ optionSummary(site) }}</span>
+          </div>
+          <div class="mt-3 flex items-center justify-between">
+            <span class="font-mono text-[11px] text-slate-400">{{ site.name }}</span>
+            <div v-if="!site.builtin && site.kind.startsWith('templ_')" class="flex gap-1.5">
+              <button class="grid h-8 w-8 place-items-center rounded-[10px] bg-slate-100 text-slate-500 transition-colors hover:bg-primary-50 hover:text-primary-600" title="编辑" @click="openEdit(site)">
+                <PencilSquareIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                class="grid h-8 w-8 place-items-center rounded-[10px] bg-slate-100 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600"
+                title="删除"
+                :disabled="deletingSite === site.name"
+                @click="deleteSite(site)"
+              >
+                <TrashIcon class="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <EkEmpty v-if="!monitorSites.length && formOpen">
+        填写上方表单并保存后，监控频道会显示在这里。
+      </EkEmpty>
+    </section>
 
-      <div v-if="formOpen" class="mb-4 rounded-[20px] border border-slate-200 bg-slate-50/70 p-4">
-        <p class="mb-3 text-sm font-semibold text-slate-900">
-          {{ editingName ? `编辑 ${editingName}` : '新增监控/抢注频道' }}
-        </p>
+    <!-- 最近监控运行 -->
+    <section>
+      <div class="mb-3 flex items-center justify-between">
+        <h2 class="text-base font-semibold text-slate-900">最近监控运行记录</h2>
+        <span class="text-xs text-slate-400">来自任务运行记录</span>
+      </div>
+      <div class="rounded-[20px] border border-slate-200/80 bg-white p-5">
+        <EkEmpty v-if="!recentRuns.length">暂无监控运行记录。</EkEmpty>
+        <div v-else>
+          <div
+            v-for="run in recentRuns"
+            :key="run.id"
+            class="flex items-center gap-3 border-b border-slate-100 py-2.5 text-sm last:border-b-0"
+          >
+            <span
+              :class="[
+                'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium',
+                run.status === 'running'
+                  ? 'bg-sky-50 text-sky-700'
+                  : run.status === 'success'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : run.status === 'fail' || run.status === 'error'
+                      ? 'bg-rose-50 text-rose-700'
+                      : 'bg-slate-100 text-slate-500',
+              ]"
+            >
+              {{ runStatusMeta(run.status).label }}
+            </span>
+            <span class="min-w-0 flex-1 truncate text-slate-600">{{ run.description }}</span>
+            <span class="text-xs text-slate-400">{{ formatTime(run.start_time) }}</span>
+            <span class="w-16 text-right text-xs text-slate-400">{{ formatDuration(run.duration) }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 新增/编辑表单 -->
+    <div v-if="formOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" @click="formOpen = false" />
+      <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[22px] border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-30px_rgba(15,23,42,0.6)]">
+        <div class="mb-4 flex items-center justify-between">
+          <h3 class="text-base font-semibold text-slate-900">
+            {{ editingName ? `编辑 ${editingName}` : '新增监控/抢注频道' }}
+          </h3>
+          <button class="text-slate-400 hover:text-slate-600" @click="formOpen = false">✕</button>
+        </div>
         <div v-if="formError" class="mb-3 rounded-[12px] bg-rose-50 px-3 py-2 text-xs text-rose-700">
           {{ formError }}
         </div>
@@ -647,7 +770,7 @@ onUnmounted(() => {
               :class="inputClass"
               placeholder="例如 libhsulife"
             />
-            <span class="mt-1 block text-xs text-slate-400">保存后站点标识为 templ_a&lt;频道用户名&gt;</span>
+            <span class="mt-1 block text-[11px] text-slate-400">保存后站点标识为 templ_a&lt;频道用户名&gt;</span>
           </label>
           <label class="block">
             <span class="mb-1 block text-xs font-medium text-slate-600">监听频道 / 群（chat_name）</span>
@@ -661,12 +784,10 @@ onUnmounted(() => {
               placeholder="例如：开注, 开放注册, 名额"
             />
           </label>
-          <div class="flex items-center justify-between rounded-[16px] bg-white px-4 py-3 ring-1 ring-inset ring-slate-200 sm:col-span-2">
+          <div class="flex items-center justify-between rounded-[14px] bg-slate-50 px-4 py-3 sm:col-span-2">
             <div>
               <p class="text-sm text-slate-800">启用 LLM 解析公告并自动抢注</p>
-              <p class="mt-0.5 text-xs text-slate-400">
-                解析公告中的 bot、开注时间与是否已开放，自动立即/定时抢注
-              </p>
+              <p class="mt-0.5 text-xs text-slate-400">解析公告中的 bot、开注时间与是否已开放，自动立即/定时抢注</p>
             </div>
             <Switch v-model="siteForm.llm_register" size="sm" aria-label="启用 LLM 抢注" />
           </div>
@@ -691,7 +812,7 @@ onUnmounted(() => {
             <input v-model="siteForm.try_register_bot" :class="inputClass" placeholder="留空仅使用 LLM 动态抢注" />
           </label>
         </div>
-        <div class="mt-4 flex justify-end gap-2">
+        <div class="mt-5 flex justify-end gap-2">
           <UiButton size="sm" variant="secondary" :disabled="savingSite" @click="formOpen = false">取消</UiButton>
           <UiButton size="sm" :loading="savingSite" @click="saveSite">
             <CheckCircleIcon class="h-4 w-4" aria-hidden="true" />
@@ -699,93 +820,10 @@ onUnmounted(() => {
           </UiButton>
         </div>
       </div>
-
-      <div
-        v-if="!customSites.length && !builtinSites.length"
-        class="rounded-[16px] bg-slate-50 px-4 py-8 text-center text-sm text-slate-500"
-      >
-        还没有配置监控站点。点击右上角「新增监控频道」添加资讯频道。
-      </div>
-      <div v-else class="space-y-2">
-        <div
-          v-for="site in monitorSites"
-          :key="site.name"
-          class="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-slate-200/80 bg-white px-4 py-3"
-        >
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <p class="font-mono text-sm text-slate-900">{{ site.name }}</p>
-              <UiBadge v-if="site.builtin" variant="default" size="sm">内置</UiBadge>
-              <UiBadge v-else variant="info" size="sm">{{ site.kind }}</UiBadge>
-              <UiBadge :variant="site.in_site_list ? 'success' : 'warning'" size="sm">
-                {{ site.in_site_list ? '已启用' : '未加入列表' }}
-              </UiBadge>
-            </div>
-            <p class="mt-1 break-all text-xs text-slate-500">{{ optionSummary(site) }}</p>
-          </div>
-          <div v-if="!site.builtin && site.kind.startsWith('templ_')" class="flex items-center gap-2">
-            <UiButton size="sm" variant="secondary" @click="openEdit(site)">
-              <PencilSquareIcon class="h-4 w-4" aria-hidden="true" />
-              编辑
-            </UiButton>
-            <UiButton
-              size="sm"
-              variant="ghost"
-              :loading="deletingSite === site.name"
-              @click="deleteSite(site)"
-            >
-              <TrashIcon class="h-4 w-4" aria-hidden="true" />
-              删除
-            </UiButton>
-          </div>
-        </div>
-      </div>
-    </UiCard>
-
-    <!-- 最近监控运行 -->
-    <UiCard>
-      <div class="mb-4">
-        <h2 class="text-base font-semibold text-slate-900">最近监控运行记录</h2>
-        <p class="mt-0.5 text-xs text-slate-500">监控器最近的任务执行状态（来自任务运行记录）</p>
-      </div>
-      <div
-        v-if="!recentRuns.length"
-        class="rounded-[16px] bg-slate-50 px-4 py-8 text-center text-sm text-slate-500"
-      >
-        暂无监控运行记录。
-      </div>
-      <div v-else class="overflow-x-auto">
-        <table class="w-full min-w-[640px] text-left text-sm">
-          <thead>
-            <tr class="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
-              <th class="px-3 py-3 font-medium">任务</th>
-              <th class="px-3 py-3 font-medium">状态</th>
-              <th class="px-3 py-3 font-medium">说明</th>
-              <th class="px-3 py-3 font-medium">开始</th>
-              <th class="px-3 py-3 font-medium">结束</th>
-              <th class="px-3 py-3 font-medium">耗时</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="run in recentRuns" :key="run.id" class="hover:bg-slate-50/70">
-              <td class="px-3 py-3 text-xs text-slate-700">{{ run.description }}</td>
-              <td class="px-3 py-3">
-                <UiBadge :variant="runStatusMeta(run.status).variant" size="sm">
-                  {{ runStatusMeta(run.status).label }}
-                </UiBadge>
-              </td>
-              <td class="px-3 py-3 text-xs text-slate-500">{{ run.status_info || '—' }}</td>
-              <td class="px-3 py-3 text-xs text-slate-500">{{ formatTime(run.start_time) }}</td>
-              <td class="px-3 py-3 text-xs text-slate-500">{{ formatTime(run.end_time) }}</td>
-              <td class="px-3 py-3 text-xs text-slate-500">{{ formatDuration(run.duration) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </UiCard>
+    </div>
 
     <p class="px-1 text-xs text-slate-400">
-      抢注任务由 LLM 解析资讯频道公告后触发，或在监控消息命中静态配置时单次尝试；结果会写入缓存供本页展示。
+      抢注任务由 LLM 解析资讯频道公告后触发，或在监控消息命中静态配置时单次尝试；结果写入缓存供本页展示。
     </p>
   </div>
 </template>
