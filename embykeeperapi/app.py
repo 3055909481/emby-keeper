@@ -13,6 +13,7 @@ from typing import Callable, List, Optional
 import typer
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from uvicorn import Config, Server
@@ -63,11 +64,19 @@ class PanelUIStaticFiles(StaticFiles):
 
     async def get_response(self, path: str, scope):
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
         except StarletteHTTPException as exc:
             if exc.status_code != 404 or path.startswith("api/"):
                 raise
-            return await super().get_response("index.html", scope)
+            response = await super().get_response("index.html", scope)
+            response.headers["Cache-Control"] = "no-cache"
+            return response
+        # Vite 构建产物带内容哈希: assets/* 可永久强缓存; 其余 (index.html 等) 每次校验
+        if path.startswith("assets/"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def _ensure_bind_available(host: str, port: int) -> None:
@@ -249,6 +258,8 @@ def build_app(allow_origins: List[str] = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # 静态 JS/CSS 与较大的 JSON 响应启用压缩 (SSE text/event-stream 由 Starlette 自动跳过)
+    app.add_middleware(GZipMiddleware, minimum_size=512)
 
     # Panel endpoints under /api
     app.include_router(auth_router, prefix="/api")

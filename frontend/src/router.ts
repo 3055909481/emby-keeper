@@ -1,17 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from './stores/auth'
-import Login from './views/Login.vue'
-import Status from './views/Status.vue'
-import Telegram from './views/Telegram.vue'
-import Emby from './views/Emby.vue'
-import Subsonic from './views/Subsonic.vue'
-import Runinfo from './views/Runinfo.vue'
-import Sites from './views/Sites.vue'
-import Settings from './views/Settings.vue'
-import Capability from './views/Capability.vue'
-import CheckinBoard from './views/CheckinBoard.vue'
-import RegisterCenter from './views/RegisterCenter.vue'
 
+// 路由按页懒加载: 首屏只下载当前页面组件, 其它页面访问时再加载对应分块
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior(to, _from, savedPosition) {
@@ -30,18 +20,18 @@ const router = createRouter({
     return { top: 0 }
   },
   routes: [
-    { path: '/login', component: Login },
+    { path: '/login', component: () => import('./views/Login.vue') },
     { path: '/', redirect: '/status' },
-    { path: '/status', component: Status, meta: { requiresAuth: true } },
-    { path: '/telegram', component: Telegram, meta: { requiresAuth: true } },
-    { path: '/emby', component: Emby, meta: { requiresAuth: true } },
-    { path: '/subsonic', component: Subsonic, meta: { requiresAuth: true } },
-    { path: '/runinfo', component: Runinfo, meta: { requiresAuth: true } },
-    { path: '/sites', component: Sites, meta: { requiresAuth: true } },
-    { path: '/checkin', component: CheckinBoard, meta: { requiresAuth: true } },
-    { path: '/register', component: RegisterCenter, meta: { requiresAuth: true } },
-    { path: '/settings', component: Settings, meta: { requiresAuth: true } },
-    { path: '/capability', component: Capability, meta: { requiresAuth: true } },
+    { path: '/status', component: () => import('./views/Status.vue'), meta: { requiresAuth: true } },
+    { path: '/telegram', component: () => import('./views/Telegram.vue'), meta: { requiresAuth: true } },
+    { path: '/emby', component: () => import('./views/Emby.vue'), meta: { requiresAuth: true } },
+    { path: '/subsonic', component: () => import('./views/Subsonic.vue'), meta: { requiresAuth: true } },
+    { path: '/runinfo', component: () => import('./views/Runinfo.vue'), meta: { requiresAuth: true } },
+    { path: '/sites', component: () => import('./views/Sites.vue'), meta: { requiresAuth: true } },
+    { path: '/checkin', component: () => import('./views/CheckinBoard.vue'), meta: { requiresAuth: true } },
+    { path: '/register', component: () => import('./views/RegisterCenter.vue'), meta: { requiresAuth: true } },
+    { path: '/settings', component: () => import('./views/Settings.vue'), meta: { requiresAuth: true } },
+    { path: '/capability', component: () => import('./views/Capability.vue'), meta: { requiresAuth: true } },
   ]
 })
 

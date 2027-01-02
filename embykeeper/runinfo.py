@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from asyncio import Event
 import asyncio
+import copy
 from datetime import datetime, timezone
 from enum import IntEnum, auto
+import json
+import time
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 import random
 import string
@@ -19,6 +22,17 @@ if TYPE_CHECKING:
     from loguru import Logger
 
 _running_runs: Dict[str, RunContext] = {}
+
+# 运行历史体积与解析成本控制:
+# - 单个任务持久化时只保留末尾日志 (控制 cache.json 体积与 list_all 反序列化开销)
+# - 历史任务超过阈值时裁剪最旧的记录
+# - list_all 对历史任务解析结果做短 TTL 内存缓存 (运行中任务始终取实时对象)
+_MAX_SAVED_LOGS = 400
+_RUN_HISTORY_KEEP = 100
+_RUN_HISTORY_PRUNE_AT = 150
+_LIST_CACHE_TTL = 2.0
+_history_cache: Optional[List[RunContext]] = None
+_history_cache_ts: float = 0.0
 
 
 def _now() -> datetime:
@@ -113,12 +127,17 @@ class RunContext(BaseModel):
 
         # 保存到缓存
         self.save()
+        # 任务已从运行列表移除, 历史列表缓存需要刷新
+        RunContext.invalidate_list_cache()
 
         return self
 
     def save(self):
         """保存当前任务到缓存"""
-        cache.set(f"runinfo.{self.id}", self.model_dump_json())
+        payload = self
+        if len(self.log) > _MAX_SAVED_LOGS:
+            payload = self.model_copy(update={"log": self.log[-_MAX_SAVED_LOGS:]})
+        cache.set(f"runinfo.{self.id}", payload.model_dump_json())
 
     @classmethod
     def cancel_all(cls):
@@ -158,6 +177,11 @@ class RunContext(BaseModel):
 
         # 添加到运行中任务列表
         _running_runs[run_id] = run
+        # 控制历史记录体积: 超过阈值时裁剪最旧的任务
+        try:
+            cls._prune_history()
+        except Exception:
+            pass
 
         # 如果有父任务, 记录父子关系
         if parent_ids:
@@ -182,6 +206,34 @@ class RunContext(BaseModel):
         return None
 
     @classmethod
+    def invalidate_list_cache(cls):
+        """清空历史任务列表内存缓存 (任务完成/删除后调用)."""
+        global _history_cache, _history_cache_ts
+        _history_cache = None
+        _history_cache_ts = 0.0
+
+    @classmethod
+    def _load_history_contexts(cls) -> List["RunContext"]:
+        """反序列化已结束的历史任务 (带短 TTL 缓存, 避免每个 API 请求全量重解析)."""
+        global _history_cache, _history_cache_ts
+        now = time.monotonic()
+        if _history_cache is not None and (now - _history_cache_ts) < _LIST_CACHE_TTL:
+            return _history_cache
+        contexts: List[RunContext] = []
+        for key in cache.find_by_prefix("runinfo."):
+            if key.startswith("runinfo.children."):
+                continue
+            run_id = key.replace("runinfo.", "")
+            if run_id in _running_runs:
+                continue
+            ctx = cls.get(run_id)
+            if ctx:
+                contexts.append(ctx)
+        _history_cache = contexts
+        _history_cache_ts = now
+        return contexts
+
+    @classmethod
     def list_all(cls) -> List["RunContext"]:
         contexts: List[RunContext] = []
         seen_ids = set()
@@ -190,20 +242,39 @@ class RunContext(BaseModel):
             contexts.append(ctx)
             seen_ids.add(run_id)
 
-        for key in cache.find_by_prefix("runinfo."):
-            if key.startswith("runinfo.children."):
+        for ctx in cls._load_history_contexts():
+            if ctx.id in seen_ids:
                 continue
-
-            run_id = key.replace("runinfo.", "")
-            if run_id in seen_ids:
-                continue
-
-            ctx = cls.get(run_id)
-            if ctx:
-                contexts.append(ctx)
-                seen_ids.add(run_id)
+            contexts.append(ctx)
+            seen_ids.add(ctx.id)
 
         return contexts
+
+    @classmethod
+    def _prune_history(cls):
+        """裁剪过旧的历史任务记录, 控制缓存体积 (仅在数量超过阈值时执行)."""
+        keys = [key for key in cache.find_by_prefix("runinfo.") if not key.startswith("runinfo.children.")]
+        if len(keys) <= _RUN_HISTORY_PRUNE_AT:
+            return
+        items = []
+        for key in keys:
+            run_id = key.replace("runinfo.", "")
+            raw = cache.get(key)
+            ts = ""
+            if isinstance(raw, str):
+                try:
+                    data = json.loads(raw)
+                    ts = str(data.get("end_time") or data.get("start_time") or "")
+                except (ValueError, TypeError):
+                    ts = ""
+            items.append((ts, run_id))
+        items.sort(reverse=True)
+        for _, run_id in items[_RUN_HISTORY_KEEP:]:
+            if run_id in _running_runs:
+                continue
+            cache.delete(f"runinfo.{run_id}")
+            cache.delete(f"runinfo.children.{run_id}")
+        cls.invalidate_list_cache()
 
     def get_parents(self):
         """获取所有父任务"""

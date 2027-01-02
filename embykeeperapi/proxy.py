@@ -1,5 +1,5 @@
 import asyncio
-from typing import Dict
+from typing import Dict, Optional
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -9,6 +9,32 @@ from .auth import require_auth
 from .pm import pm
 
 router = APIRouter()
+
+# 共享连接池: 每次 API 请求不再新建 TCP 连接 (keep-alive 复用)
+_api_client: Optional[httpx.AsyncClient] = None
+_sse_client: Optional[httpx.AsyncClient] = None
+
+
+def _get_api_client() -> httpx.AsyncClient:
+    global _api_client
+    if _api_client is None or _api_client.is_closed:
+        _api_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(180.0, connect=5.0),
+            limits=httpx.Limits(max_connections=64, max_keepalive_connections=32, keepalive_expiry=30.0),
+            trust_env=False,
+        )
+    return _api_client
+
+
+def _get_sse_client() -> httpx.AsyncClient:
+    global _sse_client
+    if _sse_client is None or _sse_client.is_closed:
+        _sse_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(None, connect=5.0),
+            limits=httpx.Limits(max_connections=32, max_keepalive_connections=16),
+            trust_env=False,
+        )
+    return _sse_client
 
 
 HOP_BY_HOP_HEADERS = {
@@ -33,9 +59,8 @@ def _filter_headers(headers: Dict[str, str]) -> Dict[str, str]:
     return result
 
 
-async def _close_stream(resp: httpx.Response, client: httpx.AsyncClient):
+async def _close_stream(resp: httpx.Response):
     await resp.aclose()
-    await client.aclose()
 
 
 @router.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
@@ -55,7 +80,7 @@ async def proxy_api(request: Request, path: str, _: bool = Depends(require_auth)
 
     try:
         if accepts_event_stream:
-            client = httpx.AsyncClient(timeout=None, trust_env=False)
+            client = _get_sse_client()
             proxy_request = client.build_request(
                 method, target, params=params, headers=headers, content=content
             )
@@ -70,25 +95,27 @@ async def proxy_api(request: Request, path: str, _: bool = Depends(require_auth)
                 except (asyncio.CancelledError, httpx.ReadError):
                     pass
                 finally:
-                    await _close_stream(resp, client)
+                    await _close_stream(resp)
 
             return StreamingResponse(
                 gen(), status_code=resp.status_code, headers=resp_headers, media_type=content_type
             )
 
-        async with httpx.AsyncClient(timeout=None, trust_env=False) as client:
-            resp = await client.request(method, target, params=params, headers=headers, content=content)
-            resp_headers = _filter_headers(dict(resp.headers))
-            content_type = resp_headers.get("content-type")
-            return Response(
-                content=resp.content,
-                status_code=resp.status_code,
-                headers=resp_headers,
-                media_type=content_type,
-            )
+        client = _get_api_client()
+        resp = await client.request(method, target, params=params, headers=headers, content=content)
+        resp_headers = _filter_headers(dict(resp.headers))
+        content_type = resp_headers.get("content-type")
+        return Response(
+            content=resp.content,
+            status_code=resp.status_code,
+            headers=resp_headers,
+            media_type=content_type,
+        )
     except httpx.ConnectError as e:
         raise HTTPException(status_code=503, detail=f"Failed to connect backend: {e}")
     except httpx.ReadError as e:
         raise HTTPException(status_code=502, detail=f"Backend stream interrupted: {e}")
+    except httpx.TimeoutException as e:
+        raise HTTPException(status_code=504, detail=f"Backend timeout: {e}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Proxy error: {e}")

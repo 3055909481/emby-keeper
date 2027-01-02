@@ -8,6 +8,7 @@ legacy console.
 
 import base64
 import binascii
+import copy
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -51,6 +52,9 @@ class ConfigSource:
 
 
 class FileConfigSource(ConfigSource):
+    # path -> ((mtime_ns, size), parsed_dict); 面板每个 API 请求都会读配置, 文件未变时免读盘/解析
+    _READ_CACHE: Dict[str, Any] = {}
+
     def __init__(self, path):
         self.path = Path(path)
 
@@ -65,21 +69,31 @@ class FileConfigSource(ConfigSource):
             raise ConfigSourceError(f'配置目录 "{parent}" 不可用: {exc}') from exc
 
     def read(self) -> Dict[str, Any]:
-        if not self.path.exists():
+        try:
+            stat = self.path.stat()
+        except OSError:
             return {}
+        cache_key = str(self.path)
+        signature = (stat.st_mtime_ns, stat.st_size)
+        cached = self._READ_CACHE.get(cache_key)
+        if cached is not None and cached[0] == signature:
+            return copy.deepcopy(cached[1])
         try:
             with open(self.path, "rb") as f:
-                return tomllib.load(f)
+                data = tomllib.load(f)
         except tomllib.TOMLDecodeError as exc:
             raise ConfigSourceError(f'配置文件 "{self.path}" 中的 TOML 格式错误: {exc}') from exc
         except OSError as exc:
             raise ConfigSourceError(f'无法读取配置文件 "{self.path}": {exc}') from exc
+        self._READ_CACHE[cache_key] = (signature, data)
+        return copy.deepcopy(data)
 
     def write(self, cfg: Dict[str, Any]) -> None:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with open(self.path, "w", encoding="utf-8") as f:
                 f.write(tomlkit.dumps(cfg))
+            self._READ_CACHE.pop(str(self.path), None)
         except OSError as exc:
             raise ConfigSourceError(f'无法写入配置文件 "{self.path}": {exc}') from exc
 

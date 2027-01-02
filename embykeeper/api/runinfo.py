@@ -502,6 +502,7 @@ async def clear_cache():
     try:
         keys = cache.find_by_prefix("runinfo.")
         cache.delete_many(keys)
+        RunContext.invalidate_list_cache()
         return {"success": True}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to clear cache: {e}")

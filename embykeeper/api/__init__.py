@@ -173,6 +173,13 @@ async def _lifespan(_app: FastAPI):
                 manager.stop_all()
             except Exception:
                 pass
+        # 把节流写盘的缓存剩余变更立即落盘
+        try:
+            from ..cache import cache
+
+            cache.flush()
+        except Exception:
+            pass
         logger.info("面板模式后台服务已停止.")
 
 
