@@ -23,11 +23,12 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-gray-300 rounded-full;
+    background-color: var(--border-strong);
+    border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-gray-400;
+    background-color: var(--text-3);
   }
 }
 
@@ -144,7 +145,7 @@ html[data-theme='light'] .ek-terminal {
 
 /* 统一实色卡片圆角: 内部嵌套容器不再出现 16px~30px 大圆角套娃 */
 .rounded-3xl { border-radius: 10px !important; }
-.rounded-\[18px\], .rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-\[28px\], .rounded-\[30px\] { border-radius: 10px; }
+.rounded-\[18px\], .rounded-\[20px\], .rounded-\[22px\], .rounded-\[24px\], .rounded-\[26px\], .rounded-\[28px\], .rounded-\[30px\] { border-radius: 10px !important; }
 /* 去掉卡片发光/彩色阴影, 暗色下全部无阴影 */
 html[data-theme='dark'] [class*='shadow-['] { box-shadow: none !important; }
 html[data-theme='dark'] [class*='shadow-sm'] { box-shadow: none !important; }
@@ -332,212 +333,172 @@ html[data-theme='dark'] .via-white\/to-white { --tw-gradient-stops: var(--tw-gra
 /* ==========================================================================
    统一颜色映射 (通用, 两种主题共用): 把历史遗留的 Tailwind 颜色类全部归到
    CSS 变量体系 (--text/--panel/--border/--accent/语义色), 与基础组件一致.
-   dark 专属映射优先级更高, 保持原有 dark 特化不变; light 主题走本段.
+   - 选择器带 html body 前缀: 权重高于 Tailwind 工具类 (Tailwind 工具类在本文件
+     之后才注入), 又低于 html[data-theme='dark'] 专属映射 (保持 dark 特化)
+   - 含 hover/focus/focus-within/disabled/placeholder 等变体
+   - color-mix 前带 rgba 回退 (旧浏览器兼容)
    ========================================================================== */
-.bg-amber-100 { background-color: var(--amber-soft); }
-.bg-amber-400 { background-color: var(--amber); }
-.bg-amber-50 { background-color: var(--amber-soft); }
-.bg-emerald-50 { background-color: var(--green-soft); }
-.bg-emerald-50\/70 { background-color: var(--green-soft); }
-.bg-emerald-500 { background-color: var(--green); }
-.bg-gray-100 { background-color: var(--panel-hover); }
-.bg-gray-200 { background-color: var(--border-strong); }
-.bg-gray-50 { background-color: var(--panel-subtle); }
-.bg-green-500 { background-color: var(--green); }
-.bg-orange-50 { background-color: var(--amber-soft); }
-.bg-primary { background-color: var(--accent-soft); }
-.bg-primary-50 { background-color: var(--accent-soft); }
-.bg-primary-600 { background-color: var(--accent); }
-.bg-primary\/10 { background-color: var(--accent-soft); }
-.bg-primary\/5 { background-color: var(--accent-soft); }
-.bg-red-50 { background-color: var(--red-soft); }
-.bg-red-500 { background-color: var(--red); }
-.bg-red-600 { background-color: var(--red); }
-.bg-rose-100 { background-color: var(--red-soft); }
-.bg-rose-50 { background-color: var(--red-soft); }
-.bg-rose-500 { background-color: var(--red); }
-.bg-sky-50 { background-color: var(--blue-soft); }
-.bg-sky-500 { background-color: var(--blue); }
-.bg-slate-100 { background-color: var(--panel-hover); }
-.bg-slate-100\/80 { background-color: var(--panel-hover); }
-.bg-slate-200\/80 { background-color: var(--border-strong); }
-.bg-slate-300 { background-color: var(--border-strong); }
-.bg-slate-300\/70 { background-color: var(--border-strong); }
-.bg-slate-50 { background-color: var(--panel-subtle); }
-.bg-slate-50\/50 { background-color: var(--panel-subtle); }
-.bg-slate-50\/70 { background-color: var(--panel-subtle); }
-.bg-slate-50\/80 { background-color: var(--panel-subtle); }
-.bg-slate-50\/90 { background-color: var(--panel-subtle); }
-.bg-white { background-color: var(--panel); }
-.bg-white\/10 { background-color: rgba(255, 255, 255, 0.1); }
-.bg-white\/10 { background-color: color-mix(in srgb, var(--panel) 10%, transparent); }
-.bg-white\/70 { background-color: rgba(255, 255, 255, 0.7); }
-.bg-white\/70 { background-color: color-mix(in srgb, var(--panel) 70%, transparent); }
-.bg-white\/80 { background-color: rgba(255, 255, 255, 0.8); }
-.bg-white\/80 { background-color: color-mix(in srgb, var(--panel) 80%, transparent); }
-.bg-white\/85 { background-color: rgba(255, 255, 255, 0.85); }
-.bg-white\/85 { background-color: color-mix(in srgb, var(--panel) 85%, transparent); }
-.bg-white\/90 { background-color: rgba(255, 255, 255, 0.9); }
-.bg-white\/90 { background-color: color-mix(in srgb, var(--panel) 90%, transparent); }
-.bg-white\/95 { background-color: rgba(255, 255, 255, 0.95); }
-.bg-white\/95 { background-color: color-mix(in srgb, var(--panel) 95%, transparent); }
-.bg-yellow-500 { background-color: var(--amber); }
-.border-amber-200 { border-color: rgba(217, 119, 6, 0.35); }
-.border-amber-200 { border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
-.border-emerald-200 { border-color: rgba(22, 163, 74, 0.35); }
-.border-emerald-200 { border-color: color-mix(in srgb, var(--green) 35%, transparent); }
-.border-emerald-300 { border-color: rgba(22, 163, 74, 0.35); }
-.border-emerald-300 { border-color: color-mix(in srgb, var(--green) 35%, transparent); }
-.border-gray-100 { border-color: var(--border); }
-.border-gray-200 { border-color: var(--border); }
-.border-gray-300 { border-color: var(--border-strong); }
-.border-orange-200 { border-color: rgba(217, 119, 6, 0.35); }
-.border-orange-200 { border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
-.border-primary { border-color: rgba(79, 70, 229, 0.35); }
-.border-primary { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.border-primary-200 { border-color: rgba(79, 70, 229, 0.35); }
-.border-primary-200 { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.border-primary\/20 { border-color: rgba(79, 70, 229, 0.35); }
-.border-primary\/20 { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.border-red-300 { border-color: rgba(220, 38, 38, 0.35); }
-.border-red-300 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
-.border-red-500 { border-color: rgba(220, 38, 38, 0.35); }
-.border-red-500 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
-.border-red-600 { border-color: rgba(220, 38, 38, 0.35); }
-.border-red-600 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
-.border-rose-100 { border-color: rgba(220, 38, 38, 0.35); }
-.border-rose-100 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
-.border-rose-200 { border-color: rgba(220, 38, 38, 0.35); }
-.border-rose-200 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
-.border-sky-200 { border-color: rgba(2, 132, 199, 0.35); }
-.border-sky-200 { border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
-.border-sky-300\/60 { border-color: rgba(2, 132, 199, 0.35); }
-.border-sky-300\/60 { border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
-.border-slate-100 { border-color: var(--border); }
-.border-slate-200 { border-color: var(--border); }
-.border-slate-200\/70 { border-color: var(--border); }
-.border-slate-200\/80 { border-color: var(--border); }
-.border-slate-300 { border-color: var(--border-strong); }
-.border-white { border-color: var(--border); }
-.border-white\/10 { border-color: var(--border); }
-.border-white\/80 { border-color: var(--border); }
-.disabled\:bg-gray-50:disabled { background-color: var(--panel-subtle); }
-.disabled\:bg-slate-100:disabled { background-color: var(--panel-hover); }
-.disabled\:border-gray-200:disabled { border-color: var(--border); }
-.disabled\:text-gray-400:disabled { color: var(--text-3); }
-.disabled\:text-slate-400:disabled { color: var(--text-3); }
-.divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border); }
-.divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border); }
-.focus-visible\:ring-primary-500:focus-visible { --tw-ring-color: var(--accent); }
-.focus-visible\:ring-primary-600:focus-visible { --tw-ring-color: var(--accent); }
-.focus\:border-primary:focus { border-color: rgba(79, 70, 229, 0.35); }
-.focus\:border-primary:focus { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.focus\:border-red-400:focus { border-color: rgba(220, 38, 38, 0.35); }
-.focus\:border-red-400:focus { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
-.focus\:ring-primary-50:focus { --tw-ring-color: rgba(79, 70, 229, 0.25); }
-.focus\:ring-primary-50:focus { --tw-ring-color: color-mix(in srgb, var(--accent) 25%, transparent); }
-.focus\:ring-primary-500:focus { --tw-ring-color: var(--accent); }
-.focus\:ring-primary-600:focus { --tw-ring-color: var(--accent); }
-.focus\:ring-primary\/20:focus { --tw-ring-color: var(--accent); }
-.focus\:ring-primary\/30:focus { --tw-ring-color: var(--accent); }
-.focus\:ring-primary\/40:focus { --tw-ring-color: var(--accent); }
-.focus\:ring-red-100:focus { --tw-ring-color: rgba(220, 38, 38, 0.3); }
-.focus\:ring-red-100:focus { --tw-ring-color: color-mix(in srgb, var(--red) 30%, transparent); }
-.focus\:ring-red-500:focus { --tw-ring-color: var(--red); }
-.from-gray-50 { --tw-gradient-from: var(--panel) var(--tw-gradient-from-position); }
-.from-orange-500 { --tw-gradient-from: var(--amber) var(--tw-gradient-from-position); }
-.from-primary-500 { --tw-gradient-from: var(--accent) var(--tw-gradient-from-position); }
-.from-rose-50 { --tw-gradient-from: var(--red-soft) var(--tw-gradient-from-position); }
-.from-sky-500 { --tw-gradient-from: var(--blue) var(--tw-gradient-from-position); }
-.from-white { --tw-gradient-from: var(--panel) var(--tw-gradient-from-position); }
-.hover\:bg-gray-50:hover { background-color: var(--panel-subtle); }
-.hover\:bg-primary-50:hover { background-color: var(--accent-soft); }
-.hover\:bg-primary-500:hover { background-color: var(--accent-hover); }
-.hover\:bg-primary-500:hover { background-color: color-mix(in srgb, var(--accent) 88%, var(--panel)); }
-.hover\:bg-primary\/20:hover { background-color: var(--accent-soft); }
-.hover\:bg-red-500:hover { background-color: var(--red); }
-.hover\:bg-red-500:hover { background-color: color-mix(in srgb, var(--red) 88%, var(--panel)); }
-.hover\:bg-red-700:hover { background-color: var(--red); }
-.hover\:bg-rose-50:hover { background-color: var(--red-soft); }
-.hover\:bg-slate-200:hover { background-color: var(--border-strong); }
-.hover\:bg-slate-50:hover { background-color: var(--panel-subtle); }
-.hover\:bg-slate-50\/70:hover { background-color: var(--panel-subtle); }
-.hover\:bg-slate-50\/80:hover { background-color: var(--panel-subtle); }
-.hover\:bg-white:hover { background-color: var(--panel); }
-.hover\:bg-white\/15:hover { background-color: rgba(255, 255, 255, 0.15); }
-.hover\:bg-white\/15:hover { background-color: color-mix(in srgb, var(--panel) 15%, transparent); }
-.hover\:border-gray-300:hover { border-color: var(--border-strong); }
-.hover\:border-primary\/20:hover { border-color: rgba(79, 70, 229, 0.35); }
-.hover\:border-primary\/20:hover { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.hover\:border-slate-300:hover { border-color: var(--border-strong); }
-.hover\:from-primary\/10:hover { --tw-gradient-from: var(--accent) var(--tw-gradient-from-position); }
-.hover\:from-red-50:hover { --tw-gradient-from: var(--red-soft) var(--tw-gradient-from-position); }
-.hover\:text-gray-500:hover { color: var(--text-2); }
-.hover\:text-gray-900:hover { color: var(--text); }
-.hover\:text-primary-500:hover { color: var(--accent); }
-.hover\:text-primary-600:hover { color: var(--accent); }
-.hover\:text-rose-600:hover { color: var(--red); }
-.hover\:text-slate-600:hover { color: var(--text-2); }
-.hover\:text-slate-700:hover { color: var(--text-2); }
-.hover\:text-slate-800:hover { color: var(--text); }
-.hover\:to-violet-50:hover { --tw-gradient-to: var(--accent-soft) var(--tw-gradient-to-position); }
-.hover\:to-white:hover { --tw-gradient-to: var(--panel-subtle) var(--tw-gradient-to-position); }
-.ring-emerald-100 { --tw-ring-color: rgba(22, 163, 74, 0.3); }
-.ring-emerald-100 { --tw-ring-color: color-mix(in srgb, var(--green) 30%, transparent); }
-.ring-gray-300 { --tw-ring-color: var(--border); }
-.ring-orange-100 { --tw-ring-color: rgba(217, 119, 6, 0.3); }
-.ring-orange-100 { --tw-ring-color: color-mix(in srgb, var(--amber) 30%, transparent); }
-.ring-primary\/20 { --tw-ring-color: var(--accent); }
-.ring-rose-200 { --tw-ring-color: rgba(220, 38, 38, 0.3); }
-.ring-rose-200 { --tw-ring-color: color-mix(in srgb, var(--red) 30%, transparent); }
-.ring-sky-100 { --tw-ring-color: rgba(2, 132, 199, 0.3); }
-.ring-sky-100 { --tw-ring-color: color-mix(in srgb, var(--blue) 30%, transparent); }
-.ring-slate-200 { --tw-ring-color: var(--border); }
-.text-amber-500 { color: var(--amber); }
-.text-amber-600 { color: var(--amber); }
-.text-amber-700 { color: var(--amber); }
-.text-amber-800 { color: var(--amber); }
-.text-emerald-500 { color: var(--green); }
-.text-emerald-600 { color: var(--green); }
-.text-emerald-700 { color: var(--green); }
-.text-emerald-800 { color: var(--green); }
-.text-gray-400 { color: var(--text-3); }
-.text-gray-500 { color: var(--text-2); }
-.text-gray-700 { color: var(--text-2); }
-.text-gray-800 { color: var(--text); }
-.text-gray-900 { color: var(--text); }
-.text-green-600 { color: var(--green); }
-.text-orange-500 { color: var(--amber); }
-.text-primary-500 { color: var(--accent); }
-.text-primary-600 { color: var(--accent); }
-.text-red-500 { color: var(--red); }
-.text-red-600 { color: var(--red); }
-.text-red-800 { color: var(--red); }
-.text-rose-500 { color: var(--red); }
-.text-rose-600 { color: var(--red); }
-.text-rose-700 { color: var(--red); }
-.text-sky-500 { color: var(--blue); }
-.text-sky-700 { color: var(--blue); }
-.text-slate-300 { color: var(--text-3); }
-.text-slate-400 { color: var(--text-3); }
-.text-slate-500 { color: var(--text-2); }
-.text-slate-600 { color: var(--text-2); }
-.text-slate-700 { color: var(--text-2); }
-.text-slate-800 { color: var(--text); }
-.text-slate-900 { color: var(--text); }
-.text-slate-950 { color: var(--text); }
-.text-yellow-700 { color: var(--amber); }
-.to-amber-50 { --tw-gradient-to: var(--amber-soft) var(--tw-gradient-to-position); }
-.to-amber-500 { --tw-gradient-to: var(--amber) var(--tw-gradient-to-position); }
-.to-cyan-500 { --tw-gradient-to: var(--blue) var(--tw-gradient-to-position); }
-.to-sky-400 { --tw-gradient-to: var(--blue) var(--tw-gradient-to-position); }
-.to-slate-100 { --tw-gradient-to: var(--panel) var(--tw-gradient-to-position); }
-.to-white { --tw-gradient-to: var(--panel-subtle) var(--tw-gradient-to-position); }
-.via-slate-50 { --tw-gradient-stops: var(--tw-gradient-from), var(--panel) var(--tw-gradient-via-position), var(--tw-gradient-to); }
-.via-white { --tw-gradient-stops: var(--tw-gradient-from), var(--panel) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+html body .accent-primary-600 { accent-color: var(--accent); }
+html body .bg-amber-100 { background-color: var(--amber-soft); }
+html body .bg-amber-400 { background-color: var(--amber); }
+html body .bg-amber-50 { background-color: var(--amber-soft); }
+html body .bg-emerald-50 { background-color: var(--green-soft); }
+html body .bg-emerald-50\/70 { background-color: var(--green-soft); }
+html body .bg-emerald-500 { background-color: var(--green); }
+html body .bg-gray-100 { background-color: var(--panel-hover); }
+html body .bg-gray-200 { background-color: var(--border-strong); }
+html body .bg-gray-50 { background-color: var(--panel-subtle); }
+html body .bg-green-500 { background-color: var(--green); }
+html body .bg-orange-50 { background-color: var(--amber-soft); }
+html body .bg-primary { background-color: var(--accent-soft); }
+html body .bg-primary-50 { background-color: var(--accent-soft); }
+html body .bg-primary-600 { background-color: var(--accent); }
+html body .bg-primary\/10 { background-color: var(--accent-soft); }
+html body .bg-primary\/5 { background-color: var(--accent-soft); }
+html body .bg-red-50 { background-color: var(--red-soft); }
+html body .bg-red-500 { background-color: var(--red); }
+html body .bg-red-600 { background-color: var(--red); }
+html body .bg-rose-50 { background-color: var(--red-soft); }
+html body .bg-rose-500 { background-color: var(--red); }
+html body .bg-sky-50 { background-color: var(--blue-soft); }
+html body .bg-sky-500 { background-color: var(--blue); }
+html body .bg-slate-100 { background-color: var(--panel-hover); }
+html body .bg-slate-100\/80 { background-color: var(--panel-hover); }
+html body .bg-slate-200\/80 { background-color: var(--border-strong); }
+html body .bg-slate-300 { background-color: var(--border-strong); }
+html body .bg-slate-300\/70 { background-color: var(--border-strong); }
+html body .bg-slate-50 { background-color: var(--panel-subtle); }
+html body .bg-slate-50\/50 { background-color: var(--panel-subtle); }
+html body .bg-slate-50\/70 { background-color: var(--panel-subtle); }
+html body .bg-slate-50\/80 { background-color: var(--panel-subtle); }
+html body .bg-slate-50\/90 { background-color: var(--panel-subtle); }
+html body .bg-white { background-color: var(--panel); }
+html body .bg-white\/70 { background-color: rgba(255, 255, 255, 0.7); background-color: color-mix(in srgb, var(--panel) 70%, transparent); }
+html body .bg-white\/80 { background-color: rgba(255, 255, 255, 0.8); background-color: color-mix(in srgb, var(--panel) 80%, transparent); }
+html body .bg-white\/85 { background-color: rgba(255, 255, 255, 0.85); background-color: color-mix(in srgb, var(--panel) 85%, transparent); }
+html body .bg-white\/90 { background-color: rgba(255, 255, 255, 0.9); background-color: color-mix(in srgb, var(--panel) 90%, transparent); }
+html body .bg-white\/95 { background-color: rgba(255, 255, 255, 0.95); background-color: color-mix(in srgb, var(--panel) 95%, transparent); }
+html body .bg-yellow-500 { background-color: var(--amber); }
+html body .border-amber-200 { border-color: rgba(217, 119, 6, 0.35); border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+html body .border-emerald-200 { border-color: rgba(22, 163, 74, 0.35); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+html body .border-emerald-300 { border-color: rgba(22, 163, 74, 0.35); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+html body .border-gray-100 { border-color: var(--border); }
+html body .border-gray-200 { border-color: var(--border); }
+html body .border-gray-300 { border-color: var(--border-strong); }
+html body .border-orange-200 { border-color: rgba(217, 119, 6, 0.35); border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+html body .border-primary { border-color: rgba(79, 70, 229, 0.35); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+html body .border-primary-200 { border-color: rgba(79, 70, 229, 0.35); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+html body .border-primary\/20 { border-color: rgba(79, 70, 229, 0.35); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+html body .border-red-300 { border-color: rgba(220, 38, 38, 0.35); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+html body .border-red-500 { border-color: rgba(220, 38, 38, 0.35); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+html body .border-red-600 { border-color: rgba(220, 38, 38, 0.35); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+html body .border-rose-100 { border-color: rgba(220, 38, 38, 0.35); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+html body .border-rose-200 { border-color: rgba(220, 38, 38, 0.35); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+html body .border-sky-200 { border-color: rgba(2, 132, 199, 0.35); border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
+html body .border-sky-300\/60 { border-color: rgba(2, 132, 199, 0.35); border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
+html body .border-slate-100 { border-color: var(--border); }
+html body .border-slate-200 { border-color: var(--border); }
+html body .border-slate-200\/70 { border-color: var(--border); }
+html body .border-slate-200\/80 { border-color: var(--border); }
+html body .border-slate-300 { border-color: var(--border-strong); }
+html body .border-white { border-color: var(--border); }
+html body .border-white\/80 { border-color: var(--border); }
+html body .disabled\:bg-gray-50:disabled { background-color: var(--panel-subtle); }
+html body .disabled\:bg-slate-100:disabled { background-color: var(--panel-hover); }
+html body .disabled\:border-gray-200:disabled { border-color: var(--border); }
+html body .disabled\:text-gray-400:disabled { color: var(--text-3); }
+html body .disabled\:text-slate-400:disabled { color: var(--text-3); }
+html body .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border); }
+html body .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border); }
+html body .focus-visible\:outline-primary-600:focus-visible { outline-color: var(--accent); }
+html body .focus-visible\:ring-primary-500:focus-visible { --tw-ring-color: var(--accent); }
+html body .focus-visible\:ring-primary-600:focus-visible { --tw-ring-color: var(--accent); }
+html body .focus-within\:bg-slate-50:focus-within { background-color: var(--panel-hover); }
+html body .focus-within\:ring-primary-400:focus-within { --tw-ring-color: var(--accent); }
+html body .focus\:border-primary:focus { border-color: rgba(79, 70, 229, 0.35); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+html body .focus\:border-red-400:focus { border-color: rgba(220, 38, 38, 0.35); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+html body .focus\:ring-primary-50:focus { --tw-ring-color: rgba(79, 70, 229, 0.25); --tw-ring-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+html body .focus\:ring-primary-500:focus { --tw-ring-color: var(--accent); }
+html body .focus\:ring-primary-600:focus { --tw-ring-color: var(--accent); }
+html body .focus\:ring-primary\/20:focus { --tw-ring-color: rgba(79, 70, 229, 0.25); --tw-ring-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+html body .focus\:ring-primary\/30:focus { --tw-ring-color: rgba(79, 70, 229, 0.25); --tw-ring-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+html body .focus\:ring-primary\/40:focus { --tw-ring-color: rgba(79, 70, 229, 0.25); --tw-ring-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+html body .focus\:ring-red-100:focus { --tw-ring-color: rgba(220, 38, 38, 0.3); --tw-ring-color: color-mix(in srgb, var(--red) 30%, transparent); }
+html body .focus\:ring-red-500:focus { --tw-ring-color: var(--red); }
+html body .from-gray-50 { --tw-gradient-from: var(--panel) var(--tw-gradient-from-position); }
+html body .hover\:bg-gray-50:hover { background-color: var(--panel-hover); }
+html body .hover\:bg-primary-50:hover { background-color: var(--accent-soft); }
+html body .hover\:bg-primary-500:hover { background-color: var(--accent-hover); }
+html body .hover\:bg-primary\/20:hover { background-color: var(--accent-soft); }
+html body .hover\:bg-red-500:hover { background-color: var(--red); }
+html body .hover\:bg-red-700:hover { background-color: var(--red); }
+html body .hover\:bg-rose-50:hover { background-color: var(--red-soft); }
+html body .hover\:bg-slate-200:hover { background-color: var(--panel-hover); }
+html body .hover\:bg-slate-50:hover { background-color: var(--panel-hover); }
+html body .hover\:bg-slate-50\/70:hover { background-color: var(--panel-hover); }
+html body .hover\:bg-slate-50\/80:hover { background-color: var(--panel-hover); }
+html body .hover\:bg-white:hover { background-color: var(--panel); }
+html body .hover\:border-gray-300:hover { border-color: var(--border-strong); }
+html body .hover\:border-primary\/20:hover { border-color: rgba(79, 70, 229, 0.35); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+html body .hover\:border-slate-300:hover { border-color: var(--border-strong); }
+html body .hover\:from-primary\/10:hover { --tw-gradient-from: var(--accent) var(--tw-gradient-from-position); }
+html body .hover\:from-red-50:hover { --tw-gradient-from: var(--red-soft) var(--tw-gradient-from-position); }
+html body .hover\:text-gray-500:hover { color: var(--text-2); }
+html body .hover\:text-gray-900:hover { color: var(--text); }
+html body .hover\:text-primary-500:hover { color: var(--accent); }
+html body .hover\:text-primary-600:hover { color: var(--accent); }
+html body .hover\:text-rose-600:hover { color: var(--red); }
+html body .hover\:text-slate-600:hover { color: var(--text-2); }
+html body .hover\:text-slate-700:hover { color: var(--text-2); }
+html body .hover\:text-slate-800:hover { color: var(--text); }
+html body .hover\:to-violet-50:hover { --tw-gradient-to: var(--accent-soft) var(--tw-gradient-to-position); }
+html body .hover\:to-white:hover { --tw-gradient-to: var(--panel-subtle) var(--tw-gradient-to-position); }
+html body .placeholder\:text-gray-400::placeholder { color: var(--text-3); }
+html body .placeholder\:text-slate-400::placeholder { color: var(--text-3); }
+html body .ring-emerald-100 { --tw-ring-color: rgba(22, 163, 74, 0.3); --tw-ring-color: color-mix(in srgb, var(--green) 30%, transparent); }
+html body .ring-gray-300 { --tw-ring-color: var(--border); }
+html body .ring-orange-100 { --tw-ring-color: rgba(217, 119, 6, 0.3); --tw-ring-color: color-mix(in srgb, var(--amber) 30%, transparent); }
+html body .ring-primary\/20 { --tw-ring-color: rgba(79, 70, 229, 0.25); --tw-ring-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+html body .ring-sky-100 { --tw-ring-color: rgba(2, 132, 199, 0.3); --tw-ring-color: color-mix(in srgb, var(--blue) 30%, transparent); }
+html body .ring-slate-200 { --tw-ring-color: var(--border); }
+html body .text-amber-500 { color: var(--amber); }
+html body .text-amber-600 { color: var(--amber); }
+html body .text-amber-700 { color: var(--amber); }
+html body .text-amber-800 { color: var(--amber); }
+html body .text-emerald-500 { color: var(--green); }
+html body .text-emerald-600 { color: var(--green); }
+html body .text-emerald-700 { color: var(--green); }
+html body .text-emerald-800 { color: var(--green); }
+html body .text-gray-400 { color: var(--text-3); }
+html body .text-gray-500 { color: var(--text-2); }
+html body .text-gray-700 { color: var(--text-2); }
+html body .text-gray-800 { color: var(--text); }
+html body .text-gray-900 { color: var(--text); }
+html body .text-green-600 { color: var(--green); }
+html body .text-orange-500 { color: var(--amber); }
+html body .text-primary-500 { color: var(--accent); }
+html body .text-primary-600 { color: var(--accent); }
+html body .text-red-500 { color: var(--red); }
+html body .text-red-600 { color: var(--red); }
+html body .text-red-800 { color: var(--red); }
+html body .text-rose-500 { color: var(--red); }
+html body .text-rose-600 { color: var(--red); }
+html body .text-rose-700 { color: var(--red); }
+html body .text-sky-500 { color: var(--blue); }
+html body .text-sky-700 { color: var(--blue); }
+html body .text-slate-300 { color: var(--text-3); }
+html body .text-slate-400 { color: var(--text-3); }
+html body .text-slate-500 { color: var(--text-2); }
+html body .text-slate-600 { color: var(--text-2); }
+html body .text-slate-700 { color: var(--text-2); }
+html body .text-slate-800 { color: var(--text); }
+html body .text-slate-900 { color: var(--text); }
+html body .text-slate-950 { color: var(--text); }
+html body .text-yellow-700 { color: var(--amber); }
+html body .to-white { --tw-gradient-to: var(--panel-subtle) var(--tw-gradient-to-position); }
 
 /* segmented 激活态统一为主色 (原 bg-slate-900 深色胶囊在浅色主题里是唯一异色块) */
-.bg-slate-900 { background-color: var(--accent); }
+html body .bg-slate-900 { background-color: var(--accent); }
 
 /* 视口高度: 旧浏览器退回 100vh, 支持 dvh 的移动浏览器使用动态视口 (避免地址栏遮挡) */
 .ek-app-shell { height: 100vh; height: 100dvh; }
