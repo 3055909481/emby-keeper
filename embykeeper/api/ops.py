@@ -410,7 +410,7 @@ def _build_module_card(
 
 
 @router.get("/ops/overview")
-async def get_ops_overview(
+def get_ops_overview(
     day: Optional[str] = Query(None, description="Local calendar day YYYY-MM-DD"),
     _: bool = Depends(require_auth),
 ):
@@ -844,7 +844,7 @@ def _scan_checkin_history() -> List[Dict[str, Any]]:
 
 
 @router.get("/ops/checkin-sites")
-async def get_ops_checkin_sites(_: bool = Depends(require_auth)):
+def get_ops_checkin_sites(_: bool = Depends(require_auth)):
     """Per-site checkin status and current points for the checkin board.
 
     Data is written by checkiner.finish(); records without a points source keep
@@ -876,8 +876,11 @@ async def get_ops_checkin_sites(_: bool = Depends(require_auth)):
 
 
 @router.get("/ops/register-tasks")
-async def get_ops_register_tasks(_: bool = Depends(require_auth)):
-    """抢注任务运行状态/执行结果与监控配置概览 (供「抢注与监控」页)."""
+def get_ops_register_tasks(_: bool = Depends(require_auth)):
+    """抢注任务运行状态/执行结果与监控配置概览 (供「抢注与监控」页).
+
+    同步端点交由线程池执行, 避免前端 10s 轮询时阻塞事件循环.
+    """
     try:
         from ..telegram.capability import provider
         from ..telegram.register_state import list_tasks
@@ -962,7 +965,7 @@ def _day_state_for_calendar(attention: int, success: int, total: int) -> str:
 
 
 @router.get("/ops/calendar")
-async def get_ops_calendar(
+def get_ops_calendar(
     year: int = Query(..., description="Year, e.g. 2026"),
     month: int = Query(..., ge=1, le=12, description="Month 1-12"),
     _: bool = Depends(require_auth),

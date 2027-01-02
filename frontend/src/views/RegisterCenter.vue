@@ -129,6 +129,8 @@ const inputClass =
 
 const asMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+const phoneDigits = (phone: string) => String(phone || '').replace(/\D/g, '')
+
 const taskStatusMeta = (status: string) =>
   TASK_STATUS_META[status] || { label: status || '未知', variant: 'default' as BadgeVariant }
 
@@ -338,11 +340,12 @@ const openEdit = (site: MonitorSiteItem) => {
   siteForm.register_duration = typeof opts.register_duration === 'number' ? opts.register_duration : 600
   siteForm.try_register_bot = typeof opts.try_register_bot === 'string' ? opts.try_register_bot : ''
   const ra = opts.register_accounts
-  siteForm.register_accounts = Array.isArray(ra)
-    ? ra.map((x) => String(x).trim()).filter(Boolean)
+  const raList = Array.isArray(ra)
+    ? ra
     : typeof ra === 'string' && ra.trim()
-      ? ra.split(',').map((x) => x.trim()).filter(Boolean)
+      ? ra.split(',')
       : []
+  siteForm.register_accounts = raList.map((x) => phoneDigits(String(x))).filter(Boolean)
   formOpen.value = true
 }
 
@@ -419,16 +422,20 @@ const deleteSite = async (site: MonitorSiteItem) => {
 }
 
 let timer: number | undefined
+const tick = () => {
+  nowTs.value = Date.now()
+  // 标签页隐藏时不发请求, 切回后再由下一轮补齐
+  if (autoRefresh.value && document.visibilityState === 'visible') fetchTasks(true)
+}
 onMounted(() => {
   fetchTasks()
-  timer = window.setInterval(() => {
-    nowTs.value = Date.now()
-    if (autoRefresh.value) fetchTasks(true)
-  }, 10000)
+  timer = window.setInterval(tick, 10000)
+  document.addEventListener('visibilitychange', tick)
 })
 
 onUnmounted(() => {
   if (timer) window.clearInterval(timer)
+  document.removeEventListener('visibilitychange', tick)
 })
 </script>
 
@@ -818,7 +825,7 @@ onUnmounted(() => {
                   <input
                     v-model="siteForm.register_accounts"
                     type="checkbox"
-                    :value="acc.phone"
+                    :value="phoneDigits(acc.phone)"
                     :disabled="!acc.enabled"
                     class="h-4 w-4 accent-primary-600"
                   />

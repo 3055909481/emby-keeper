@@ -4,6 +4,7 @@ import json
 import random
 import re
 import string
+import time
 from typing import List, Optional, Union
 from loguru import logger
 from pydantic import BaseModel, ValidationError
@@ -21,7 +22,12 @@ from ..register_state import update_task as register_update_task
 # 跨 Monitor 实例全局去重: (目标手机号数字, bot.lower()) -> asyncio.Task
 # 防止多个账号同时监听同一资讯频道时, 同一目标账号对同一 bot 被重复启动抢注.
 _GLOBAL_REG_TASKS: dict = {}
+# 最近成功记录: (目标手机号数字, bot.lower()) -> 成功时间戳, 24 小时内不重复抢同一 bot.
+_GLOBAL_REG_SUCCESS: dict = {}
 _GLOBAL_REG_LOCK = asyncio.Lock()
+# 跨账号获取在线 client (可能触发登录) 的最长等待秒数
+_CLIENT_ACQUIRE_TIMEOUT = 60
+_SUCCESS_DEDUP_SECONDS = 86400
 
 __ignore__ = True
 
@@ -233,7 +239,11 @@ class TemplateAMonitor(Monitor):
         return re.sub(r"\D", "", str(phone or ""))
 
     def _current_phone_digits(self) -> str:
-        return self._digits(getattr(self.client, "phone_number", "") or "")
+        phone = getattr(self.client, "phone_number", "") or ""
+        if not phone:
+            me = getattr(self.client, "me", None)
+            phone = getattr(me, "phone_number", "") or ""
+        return self._digits(phone)
 
     async def _dispatch_register_tasks(
         self, bot: str, delay_seconds: float, reason: str, source: str, continuous: bool = True
@@ -241,7 +251,7 @@ class TemplateAMonitor(Monitor):
         """为配置指定的目标抢注账号分派任务; 未指定则默认用当前监听账号."""
         targets = list(self.register_accounts) or [self._current_phone_digits()]
         for phone_digits in targets:
-            if not phone_digits:
+            if not phone_digits and self.register_accounts:
                 continue
             await self._start_register_task(
                 bot,
@@ -273,9 +283,18 @@ class TemplateAMonitor(Monitor):
         """
         key = (target_phone or self._current_phone_digits(), bot.lower())
         target_account_obj = self._find_account_by_digits(key[0])
-        if target_phone and key[0] != self._current_phone_digits() and target_account_obj is None:
-            masked = f"{key[0][:3]}******{key[0][-4:]}" if len(key[0]) > 7 else key[0]
-            self.log.warning(f"配置的抢注账号 {masked} 不在 Telegram 账号列表中, 跳过 @{bot} 抢注.")
+        if target_phone and key[0] != self._current_phone_digits():
+            if target_account_obj is None:
+                masked = f"{key[0][:3]}******{key[0][-4:]}" if len(key[0]) > 7 else key[0]
+                self.log.warning(f"配置的抢注账号 {masked} 不在 Telegram 账号列表中, 跳过 @{bot} 抢注.")
+                return
+            if not getattr(target_account_obj, "enabled", True):
+                masked = f"{key[0][:3]}******{key[0][-4:]}" if len(key[0]) > 7 else key[0]
+                self.log.warning(f"配置的抢注账号 {masked} 未启用, 跳过 @{bot} 抢注.")
+                return
+        last_success = _GLOBAL_REG_SUCCESS.get(key)
+        if last_success and time.time() - last_success < _SUCCESS_DEDUP_SECONDS:
+            self.log.info(f"该账号近期已成功抢注过 @{bot}, 跳过重复抢注.")
             return
 
         async with _GLOBAL_REG_LOCK:
@@ -297,7 +316,7 @@ class TemplateAMonitor(Monitor):
         account_display = (
             TelegramAccount.get_phone_masked(key[0])
             if key[0]
-            else (getattr(self.client, "phone_number", "") or "")
+            else (self._current_phone_digits() or "当前账号")
         )
         task_id = register_create_task(
             bot=bot,
@@ -340,17 +359,23 @@ class TemplateAMonitor(Monitor):
                 if target_account_obj is None or key[0] == self._current_phone_digits():
                     ok = await _run_on_client(self.client)
                 else:
-                    # 通过账号池获取目标账号的在线 client, 抢注期间持有引用防止被回收
+                    # 通过账号池获取目标账号的在线 client, 抢注期间持有引用防止被回收.
+                    # 获取会话(可能触发登录)有独立超时, 避免目标账号未登录时任务永久卡在"抢注中".
                     async with ClientsSession([target_account_obj]) as clients:
-                        ok = False
-                        async for _, target_client in clients:
-                            if target_client is None:
-                                continue
-                            ok = await _run_on_client(target_client)
-                            break
-                        else:
+                        stream = clients.__aiter__()
+                        try:
+                            _, target_client = await asyncio.wait_for(
+                                stream.__anext__(), timeout=_CLIENT_ACQUIRE_TIMEOUT
+                            )
+                        except (asyncio.TimeoutError, StopAsyncIteration):
+                            raise RuntimeError(
+                                f"目标抢注账号会话在 {_CLIENT_ACQUIRE_TIMEOUT} 秒内不可用 (可能未登录)"
+                            )
+                        if target_client is None:
                             raise RuntimeError("目标抢注账号未能建立会话连接")
+                        ok = await _run_on_client(target_client)
                 if ok:
+                    _GLOBAL_REG_SUCCESS[key] = time.time()
                     register_update_task(task_id, status="success", message="注册成功")
                     self.log.bind(msg=True, log=True).info(f"抢注 @{bot} 成功 ({account_display})!")
                 else:
@@ -380,7 +405,9 @@ class TemplateAMonitor(Monitor):
             self._register_tasks[key] = task
 
         def _cleanup(t, k=key):
-            self._register_tasks.pop(k, None)
+            # 只有当前记录仍是本任务时才删除, 避免误删同 key 的新任务引用
+            if self._register_tasks.get(k) is t:
+                self._register_tasks.pop(k, None)
             if _GLOBAL_REG_TASKS.get(k) is t:
                 _GLOBAL_REG_TASKS.pop(k, None)
 

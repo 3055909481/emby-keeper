@@ -303,7 +303,8 @@ def _hydrate_account_history_from_runinfo(account: EmbyAccount) -> List[Dict[str
     trimmed = collected[:EMBY_ACCOUNT_HISTORY_LIMIT]
     if trimmed:
         cache.set(_account_history_cache_key(account), trimmed)
-        cache.set(_hydrate_ts_cache_key(account), datetime.now(timezone.utc).timestamp())
+    # 即使没有任何历史也记录水合时间, 避免空历史账号每次列表请求都重复扫描 runinfo
+    cache.set(_hydrate_ts_cache_key(account), datetime.now(timezone.utc).timestamp())
     return trimmed
 
 

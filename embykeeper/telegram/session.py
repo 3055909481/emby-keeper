@@ -210,6 +210,9 @@ class ClientsSession:
                     await client.stop()
                 except ConnectionError:
                     pass
+                except Exception as e:
+                    # 单个账号停止异常不能中断整批清理
+                    logger.debug(f'停止账号 "{phone_masked}" 时出错: {e}')
                 try:
                     await client.storage.delete()
                 except Exception as e:

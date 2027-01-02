@@ -215,7 +215,8 @@ class BaseBotCheckin(ABC):
 
             # 兜底: 部分站点 (aurora/nebula 等) 直接 finish(), 积分只写在日志里
             if self._checkin_points is None:
-                for log_record in reversed(list(self.ctx.log or [])):
+                # 只回看末尾一段日志, 避免大量历史日志时逐条逆序复制拖慢收尾
+                for log_record in reversed((self.ctx.log or [])[-300:]):
                     message = getattr(log_record, "message", "") or ""
                     if "签到成功" in message and ("分" in message or "币" in message or ":" in message):
                         current, increase = self._extract_points(message, semantic_only=True)

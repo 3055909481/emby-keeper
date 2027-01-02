@@ -27,6 +27,8 @@ def _now() -> str:
 
 def mask_phone(phone: str) -> str:
     value = str(phone or "").strip()
+    if "*" in value:  # 已掩码过, 不再二次掩码
+        return value
     if len(value) <= 8:
         return value
     return f"{value[:4]}******{value[-4:]}"
