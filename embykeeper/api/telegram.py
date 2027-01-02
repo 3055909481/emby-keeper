@@ -139,7 +139,8 @@ def _infer_checkin_outcome(ctx: RunContext) -> Optional[str]:
     if ctx.status_info == "签到成功" or ctx.status == RunStatus.SUCCESS:
         return "success"
 
-    for log in reversed(list(ctx.yield_logs(include_children=False))):
+    # 只回看每个任务最近的一段日志, 足够命中结果
+    for log in reversed(ctx.log[-400:]):
         message = str(log.message or "")
         if "签到部分失败" in message:
             return "partial_failed"
@@ -168,7 +169,7 @@ def _load_telegram_accounts() -> Tuple[Config, Dict[str, Any], List[TelegramAcco
 
 
 @router.get("/telegram/accounts")
-async def list_telegram_accounts(_: bool = Depends(require_auth)):
+def list_telegram_accounts(_: bool = Depends(require_auth)):
     try:
         cfg = _load_config()
         accounts = cfg.telegram.account if cfg.telegram and cfg.telegram.account else []

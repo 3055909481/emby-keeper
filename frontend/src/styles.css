@@ -319,3 +319,21 @@ html[data-theme='dark'] .ek-glass {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+
+/* ==========================================================================
+   暗色覆盖补全 (第三轮): 渐变端点 via-white/to-white 是统计卡银色块根因
+   (UiStat 用 bg-gradient-to-br from-white via-white to-slate-50, via 停在纯白)
+   ========================================================================== */
+html[data-theme='dark'] .via-white {
+  --tw-gradient-stops: var(--tw-gradient-from), #1a2240 var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+html[data-theme='dark'] .via-slate-100 {
+  --tw-gradient-stops: var(--tw-gradient-from), #182142 var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+html[data-theme='dark'] .via-white\/92 {
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(20, 27, 49, 0.9) var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+html[data-theme='dark'] .to-white { --tw-gradient-to: #101731 var(--tw-gradient-to-position); }
+html[data-theme='dark'] .from-gray-50 { --tw-gradient-from: #101731 var(--tw-gradient-from-position); }
+html[data-theme='dark'] .from-slate-100 { --tw-gradient-from: #182142 var(--tw-gradient-from-position); }
+html[data-theme='dark'] .to-slate-200 { --tw-gradient-to: #232c4e var(--tw-gradient-to-position); }

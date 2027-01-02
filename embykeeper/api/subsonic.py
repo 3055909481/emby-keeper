@@ -125,7 +125,8 @@ def _match_account_run(ctx: RunContext, account: SubsonicAccount) -> bool:
         return True
 
     target = _account_spec(account)
-    for log in ctx.yield_logs(reverse=True):
+    # 只回看每个任务最近的一段日志, 足够命中结果
+    for log in reversed(ctx.log[-600:]):
         message = str(log.message or "")
         if target in message and (
             "保活成功" in message or "保活失败" in message or "正在登陆" in message or "成功登陆" in message
@@ -152,7 +153,11 @@ def _serialize_run_summary(ctx: RunContext) -> Dict[str, Any]:
 def _account_run_history(
     account: SubsonicAccount, limit: int = SUBSONIC_ACCOUNT_RUN_HISTORY_LIMIT
 ) -> List[Dict[str, Any]]:
-    contexts = [ctx for ctx in RunContext.list_all() if _match_account_run(ctx, account)]
+    # 只对最近的任务做匹配, 避免全量扫描历史日志
+    recent = sorted(
+        RunContext.list_all(), key=lambda ctx: _sort_datetime(ctx.end_time or ctx.start_time), reverse=True
+    )[:60]
+    contexts = [ctx for ctx in recent if _match_account_run(ctx, account)]
     contexts.sort(key=lambda ctx: _sort_datetime(ctx.end_time or ctx.start_time), reverse=True)
     return [_serialize_run_summary(ctx) for ctx in contexts[:limit]]
 
@@ -266,7 +271,7 @@ def _load_subsonic_accounts() -> Tuple[Config, Dict[str, Any], List[SubsonicAcco
 
 
 @router.get("/subsonic/accounts")
-async def list_subsonic_accounts(_: bool = Depends(require_auth)):
+def list_subsonic_accounts(_: bool = Depends(require_auth)):
     try:
         cfg, _, accounts = _load_subsonic_accounts()
         items: List[Dict[str, Any]] = []

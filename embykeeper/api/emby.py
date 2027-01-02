@@ -22,6 +22,11 @@ router = APIRouter()
 
 EMBY_ACCOUNT_HISTORY_LIMIT = 30
 EMBY_ACCOUNT_RUN_HISTORY_LIMIT = 20
+# runinfo 日志回溯限制: 每任务最多回看条数 / 最多扫描的最近任务数
+_HYDRATE_LOG_SCAN_LIMIT = 600
+_HYDRATE_CTX_SCAN_LIMIT = 40
+# 水合结果缓存 TTL: TTL 内即使历史不足 LIMIT 也不再扫 runinfo 日志
+_HYDRATE_TTL_SECONDS = 300
 
 
 class EmbyAccountPayload(BaseModel):
@@ -75,6 +80,10 @@ def _account_signature(account: EmbyAccount) -> str:
 
 def _account_history_cache_key(account: EmbyAccount) -> str:
     return f"emby.account_history.{account.url.host}.{account.username}"
+
+
+def _hydrate_ts_cache_key(account: EmbyAccount) -> str:
+    return f"emby.account_history.ts.{account.url.host}.{account.username}"
 
 
 def _site_title_cache_key(account: EmbyAccount) -> str:
@@ -234,6 +243,14 @@ def _hydrate_account_history_from_runinfo(account: EmbyAccount) -> List[Dict[str
     if len(history) >= EMBY_ACCOUNT_HISTORY_LIMIT:
         return history
 
+    # TTL 内直接用缓存结果, 避免每次列表请求都全量扫描 runinfo 日志
+    cached_ts = cache.get(_hydrate_ts_cache_key(account), None)
+    if (
+        isinstance(cached_ts, (int, float))
+        and datetime.now(timezone.utc).timestamp() - cached_ts < _HYDRATE_TTL_SECONDS
+    ):
+        return history
+
     target_spec = f"{account.username}@{account.name or account.url.host}"
     collected = list(history)
     seen_times = {record["time"] for record in collected}
@@ -242,7 +259,7 @@ def _hydrate_account_history_from_runinfo(account: EmbyAccount) -> List[Dict[str
         RunContext.list_all(),
         key=lambda ctx: _sort_datetime(ctx.end_time or ctx.start_time),
         reverse=True,
-    )
+    )[:_HYDRATE_CTX_SCAN_LIMIT]
 
     for ctx in contexts:
         if len(collected) >= EMBY_ACCOUNT_HISTORY_LIMIT:
@@ -252,10 +269,11 @@ def _hydrate_account_history_from_runinfo(account: EmbyAccount) -> List[Dict[str
         if ctx.status in {RunStatus.PENDING, RunStatus.INITIALIZING, RunStatus.RUNNING, RunStatus.CATAGORY}:
             continue
 
-        logs = [log.message for log in ctx.yield_logs(reverse=True)]
+        # 只回看每个任务最近的一段日志, 保活结果在日志末尾, 足够命中
         matched = False
         status = None
-        for message in logs:
+        for log in reversed(ctx.log[-_HYDRATE_LOG_SCAN_LIMIT:]):
+            message = str(log.message or "")
             if target_spec not in message:
                 continue
             if "保活成功" in message:
@@ -285,6 +303,7 @@ def _hydrate_account_history_from_runinfo(account: EmbyAccount) -> List[Dict[str
     trimmed = collected[:EMBY_ACCOUNT_HISTORY_LIMIT]
     if trimmed:
         cache.set(_account_history_cache_key(account), trimmed)
+        cache.set(_hydrate_ts_cache_key(account), datetime.now(timezone.utc).timestamp())
     return trimmed
 
 
@@ -360,7 +379,7 @@ def _load_emby_accounts() -> Tuple[Config, Dict[str, Any], List[EmbyAccount]]:
 
 
 @router.get("/emby/accounts")
-async def list_emby_accounts(_: bool = Depends(require_auth)):
+def list_emby_accounts(_: bool = Depends(require_auth)):
     try:
         cfg, _, accounts = _load_emby_accounts()
         items: List[Dict] = []
