@@ -11,6 +11,7 @@ import {
 import Switch from '@/components/Switch.vue'
 import EkEmpty from '@/components/ek/EkEmpty.vue'
 import EkStat from '@/components/ek/EkStat.vue'
+import UiButton from '@/components/ui/UiButton.vue'
 import { useAuthStore } from '@/stores/auth'
 
 type TaskStatus = 'scheduled' | 'running' | 'success' | 'failed' | 'timeout' | 'cancelled' | 'interrupted' | string
