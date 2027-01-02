@@ -10,6 +10,7 @@ import Sites from './views/Sites.vue'
 import Settings from './views/Settings.vue'
 import Capability from './views/Capability.vue'
 import CheckinBoard from './views/CheckinBoard.vue'
+import RegisterCenter from './views/RegisterCenter.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -38,6 +39,7 @@ const router = createRouter({
     { path: '/runinfo', component: Runinfo, meta: { requiresAuth: true } },
     { path: '/sites', component: Sites, meta: { requiresAuth: true } },
     { path: '/checkin', component: CheckinBoard, meta: { requiresAuth: true } },
+    { path: '/register', component: RegisterCenter, meta: { requiresAuth: true } },
     { path: '/settings', component: Settings, meta: { requiresAuth: true } },
     { path: '/capability', component: Capability, meta: { requiresAuth: true } },
   ]

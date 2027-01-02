@@ -12,6 +12,8 @@ from pyrogram.types import Message
 from . import Monitor
 from ..embyboss import EmbybossRegister
 from ..link import Link
+from ..register_state import create_task as register_create_task
+from ..register_state import update_task as register_update_task
 
 __ignore__ = True
 
@@ -114,11 +116,31 @@ class TemplateAMonitor(Monitor):
 
         # 传统: 静态配置 bot 抢注
         if self.t_config.try_register_bot:
+            bot = self._normalize_bot(self.t_config.try_register_bot) or self.t_config.try_register_bot
+            username = self.unique_name or self.client.me.username or f"user_{self.client.me.id}"
             random_code = "".join(random.choices(string.ascii_letters + string.digits, k=4))
-            if await EmbybossRegister(self.client, self.log, self.unique_name, random_code).run(
-                self.t_config.try_register_bot
-            ):
-                self.log.bind(log=True).info(f"监控器成功注册机器人 {self.t_config.try_register_bot}.")
+            task_id = register_create_task(
+                bot=bot,
+                username=username,
+                account=getattr(self.client, "phone_number", "") or "",
+                source="static",
+                reason="监控关键词触发",
+                status="running",
+                duration=None,
+            )
+            try:
+                ok = await EmbybossRegister(self.client, self.log, self.unique_name, random_code).run(bot)
+            except Exception as e:
+                register_update_task(task_id, status="failed", message=f"{e.__class__.__name__}: {e}")
+                self.log.warning(f"静态抢注 @{bot} 异常: {e.__class__.__name__}: {e}")
+            else:
+                if ok:
+                    register_update_task(task_id, status="success", message="注册成功")
+                    self.log.bind(log=True).info(f"监控器成功注册机器人 {self.t_config.try_register_bot}.")
+                else:
+                    register_update_task(
+                        task_id, status="failed", message="单次注册未成功 (未开注/无席位/已注册)"
+                    )
         elif reply and not self.llm_register:
             await self.client.send_message(message.chat.id, reply)
             self.log.info(f"已向 {message.chat.username or message.chat.full_name} 发送: {reply}.")
@@ -142,7 +164,7 @@ class TemplateAMonitor(Monitor):
         # 未识别到任何时间且公告未说已开放时不要盲抢, 避免白跑一个完整轮询周期.
         if is_open or (open_at is not None and open_at <= now):
             self.log.bind(msg=True).info(f"公告解析: @{bot} 疑似已开放, 立即开始抢注.")
-            await self._start_register_task(bot, 0, "公告显示已开放")
+            await self._start_register_task(bot, 0, "公告显示已开放", source="llm")
             scheduled = True
 
         # 定时抢: 解析到未来时间点, 提前 lead 秒启动轮询
@@ -151,7 +173,7 @@ class TemplateAMonitor(Monitor):
             self.log.bind(msg=True).info(
                 f"公告解析: @{bot} 计划 {open_at:%Y-%m-%d %H:%M} 开注, 提前 {self.register_lead_seconds} 秒抢注."
             )
-            await self._start_register_task(bot, delay, f"定时 {open_at:%H:%M}")
+            await self._start_register_task(bot, delay, f"定时 {open_at:%Y-%m-%d %H:%M}", source="llm")
             scheduled = True
 
         if not scheduled:
@@ -210,7 +232,9 @@ class TemplateAMonitor(Monitor):
                 continue
         return None
 
-    async def _start_register_task(self, bot: str, delay_seconds: float = 0, reason: str = ""):
+    async def _start_register_task(
+        self, bot: str, delay_seconds: float = 0, reason: str = "", source: str = "static"
+    ):
         """启动/复用一个 bot 的抢注轮询任务 (复用 EmbybossRegister.run_continuous)."""
         if bot in self._register_tasks and not self._register_tasks[bot].done():
             self.log.info(f"机器人 @{bot} 的抢注任务已在运行, 跳过重复启动.")
@@ -223,12 +247,27 @@ class TemplateAMonitor(Monitor):
         password = self.register_password or "".join(
             random.choices(string.ascii_letters + string.digits, k=8)
         )
+        task_id = register_create_task(
+            bot=bot,
+            username=username,
+            account=getattr(self.client, "phone_number", "") or "",
+            source=source,
+            reason=reason,
+            status="scheduled" if delay_seconds > 0 else "running",
+            duration=self.register_duration,
+            delay_seconds=delay_seconds,
+        )
 
         async def runner():
             try:
                 if delay_seconds > 0:
                     self.log.info(f"机器人 @{bot} 抢注将在 {delay_seconds:.0f} 秒后开始 ({reason}).")
                     await asyncio.sleep(delay_seconds)
+                    register_update_task(
+                        task_id,
+                        status="running",
+                        started_at=datetime.now().astimezone().isoformat(),
+                    )
                 self.log.bind(msg=True).info(
                     f"开始抢注 @{bot} (用户名 {username}, 持续 {self.register_duration} 秒)."
                 )
@@ -237,14 +276,21 @@ class TemplateAMonitor(Monitor):
                     register.run_continuous(bot, interval_seconds=1), timeout=self.register_duration
                 )
                 if ok:
+                    register_update_task(task_id, status="success", message="注册成功")
                     self.log.bind(msg=True, log=True).info(f"抢注 @{bot} 成功!")
                 else:
+                    register_update_task(task_id, status="failed", message="时段内未开放或无席位")
                     self.log.info(f"抢注 @{bot} 未成功 (时段内未开放或无席位).")
             except asyncio.TimeoutError:
+                register_update_task(
+                    task_id, status="timeout", message=f"达到持续时间上限 ({self.register_duration} 秒)"
+                )
                 self.log.info(f"抢注 @{bot} 达到持续时间上限, 停止轮询.")
             except asyncio.CancelledError:
+                register_update_task(task_id, status="cancelled", message="监控停止，抢注任务被取消")
                 raise
             except Exception as e:
+                register_update_task(task_id, status="failed", message=f"{e.__class__.__name__}: {e}")
                 self.log.warning(f"抢注 @{bot} 异常: {e.__class__.__name__}: {e}")
 
         task = asyncio.create_task(runner())

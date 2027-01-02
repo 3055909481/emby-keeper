@@ -875,6 +875,82 @@ async def get_ops_checkin_sites(_: bool = Depends(require_auth)):
         raise HTTPException(status_code=500, detail=f"Failed to build checkin site board: {exc}") from exc
 
 
+@router.get("/ops/register-tasks")
+async def get_ops_register_tasks(_: bool = Depends(require_auth)):
+    """抢注任务运行状态/执行结果与监控配置概览 (供「抢注与监控」页)."""
+    try:
+        from ..telegram.capability import provider
+        from ..telegram.register_state import list_tasks
+        from .sites import _custom_sites
+
+        cfg = _load_config()
+        tasks = list_tasks()
+
+        monitor_enabled = (
+            bool(cfg.monitor.enabled) if cfg.monitor and cfg.monitor.enabled is not None else True
+        )
+        checkiner_enabled = (
+            bool(cfg.checkiner.enabled) if cfg.checkiner and cfg.checkiner.enabled is not None else True
+        )
+        messager_enabled = (
+            bool(cfg.messager.enabled) if cfg.messager and cfg.messager.enabled is not None else True
+        )
+        registrar_enabled = (
+            bool(cfg.registrar.enabled) if cfg.registrar and cfg.registrar.enabled is not None else True
+        )
+
+        telegram_accounts = list(cfg.telegram.account or []) if cfg.telegram else []
+        accounts = [
+            {
+                "phone": account.phone,
+                "phone_masked": TelegramAccount.get_phone_masked(account.phone),
+                "enabled": bool(account.enabled),
+                "monitor": bool(account.monitor),
+            }
+            for account in telegram_accounts
+        ]
+
+        site_items = _custom_sites(_read_config_dict(), "monitor")
+
+        recent_runs: List[Dict[str, Any]] = []
+        for ctx in RunContext.list_all():
+            description = ctx.description or ""
+            if "监控" not in description:
+                continue
+            recent_runs.append(
+                {
+                    "id": ctx.id,
+                    "description": description,
+                    "status": getattr(ctx.status, "name", str(ctx.status)).lower(),
+                    "status_info": ctx.status_info or "",
+                    "start_time": ctx.start_time.isoformat() if ctx.start_time else None,
+                    "end_time": ctx.end_time.isoformat() if ctx.end_time else None,
+                    "duration": ctx.duration,
+                }
+            )
+        recent_runs.sort(key=lambda item: str(item.get("start_time") or ""), reverse=True)
+
+        return {
+            "active": tasks["active"],
+            "history": tasks["history"],
+            "monitor": {
+                "enabled": monitor_enabled,
+                "accounts": accounts,
+                "sites": site_items,
+                "recent_runs": recent_runs[:12],
+            },
+            "llm_configured": bool(provider.llm_enabled),
+            "module_switches": {
+                "checkiner_enabled": checkiner_enabled,
+                "monitor_enabled": monitor_enabled,
+                "messager_enabled": messager_enabled,
+                "registrar_enabled": registrar_enabled,
+            },
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to build register tasks: {exc}") from exc
+
+
 def _day_state_for_calendar(attention: int, success: int, total: int) -> str:
     if attention > 0:
         return "attention"
