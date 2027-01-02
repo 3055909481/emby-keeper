@@ -3,8 +3,14 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     @apply antialiased;
+    overflow-x: hidden;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
@@ -363,29 +369,49 @@ html[data-theme='dark'] .via-white\/to-white { --tw-gradient-stops: var(--tw-gra
 .bg-slate-50\/80 { background-color: var(--panel-subtle); }
 .bg-slate-50\/90 { background-color: var(--panel-subtle); }
 .bg-white { background-color: var(--panel); }
+.bg-white\/10 { background-color: rgba(255, 255, 255, 0.1); }
 .bg-white\/10 { background-color: color-mix(in srgb, var(--panel) 10%, transparent); }
+.bg-white\/70 { background-color: rgba(255, 255, 255, 0.7); }
 .bg-white\/70 { background-color: color-mix(in srgb, var(--panel) 70%, transparent); }
+.bg-white\/80 { background-color: rgba(255, 255, 255, 0.8); }
 .bg-white\/80 { background-color: color-mix(in srgb, var(--panel) 80%, transparent); }
+.bg-white\/85 { background-color: rgba(255, 255, 255, 0.85); }
 .bg-white\/85 { background-color: color-mix(in srgb, var(--panel) 85%, transparent); }
+.bg-white\/90 { background-color: rgba(255, 255, 255, 0.9); }
 .bg-white\/90 { background-color: color-mix(in srgb, var(--panel) 90%, transparent); }
+.bg-white\/95 { background-color: rgba(255, 255, 255, 0.95); }
 .bg-white\/95 { background-color: color-mix(in srgb, var(--panel) 95%, transparent); }
 .bg-yellow-500 { background-color: var(--amber); }
+.border-amber-200 { border-color: rgba(217, 119, 6, 0.35); }
 .border-amber-200 { border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+.border-emerald-200 { border-color: rgba(22, 163, 74, 0.35); }
 .border-emerald-200 { border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+.border-emerald-300 { border-color: rgba(22, 163, 74, 0.35); }
 .border-emerald-300 { border-color: color-mix(in srgb, var(--green) 35%, transparent); }
 .border-gray-100 { border-color: var(--border); }
 .border-gray-200 { border-color: var(--border); }
 .border-gray-300 { border-color: var(--border-strong); }
+.border-orange-200 { border-color: rgba(217, 119, 6, 0.35); }
 .border-orange-200 { border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
+.border-primary { border-color: rgba(79, 70, 229, 0.35); }
 .border-primary { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.border-primary-200 { border-color: rgba(79, 70, 229, 0.35); }
 .border-primary-200 { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.border-primary\/20 { border-color: rgba(79, 70, 229, 0.35); }
 .border-primary\/20 { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.border-red-300 { border-color: rgba(220, 38, 38, 0.35); }
 .border-red-300 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.border-red-500 { border-color: rgba(220, 38, 38, 0.35); }
 .border-red-500 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.border-red-600 { border-color: rgba(220, 38, 38, 0.35); }
 .border-red-600 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.border-rose-100 { border-color: rgba(220, 38, 38, 0.35); }
 .border-rose-100 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.border-rose-200 { border-color: rgba(220, 38, 38, 0.35); }
 .border-rose-200 { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.border-sky-200 { border-color: rgba(2, 132, 199, 0.35); }
 .border-sky-200 { border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
+.border-sky-300\/60 { border-color: rgba(2, 132, 199, 0.35); }
 .border-sky-300\/60 { border-color: color-mix(in srgb, var(--blue) 35%, transparent); }
 .border-slate-100 { border-color: var(--border); }
 .border-slate-200 { border-color: var(--border); }
@@ -404,14 +430,18 @@ html[data-theme='dark'] .via-white\/to-white { --tw-gradient-stops: var(--tw-gra
 .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border); }
 .focus-visible\:ring-primary-500:focus-visible { --tw-ring-color: var(--accent); }
 .focus-visible\:ring-primary-600:focus-visible { --tw-ring-color: var(--accent); }
+.focus\:border-primary:focus { border-color: rgba(79, 70, 229, 0.35); }
 .focus\:border-primary:focus { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.focus\:border-red-400:focus { border-color: rgba(220, 38, 38, 0.35); }
 .focus\:border-red-400:focus { border-color: color-mix(in srgb, var(--red) 35%, transparent); }
+.focus\:ring-primary-50:focus { --tw-ring-color: rgba(79, 70, 229, 0.25); }
 .focus\:ring-primary-50:focus { --tw-ring-color: color-mix(in srgb, var(--accent) 25%, transparent); }
 .focus\:ring-primary-500:focus { --tw-ring-color: var(--accent); }
 .focus\:ring-primary-600:focus { --tw-ring-color: var(--accent); }
 .focus\:ring-primary\/20:focus { --tw-ring-color: var(--accent); }
 .focus\:ring-primary\/30:focus { --tw-ring-color: var(--accent); }
 .focus\:ring-primary\/40:focus { --tw-ring-color: var(--accent); }
+.focus\:ring-red-100:focus { --tw-ring-color: rgba(220, 38, 38, 0.3); }
 .focus\:ring-red-100:focus { --tw-ring-color: color-mix(in srgb, var(--red) 30%, transparent); }
 .focus\:ring-red-500:focus { --tw-ring-color: var(--red); }
 .from-gray-50 { --tw-gradient-from: var(--panel) var(--tw-gradient-from-position); }
@@ -422,8 +452,10 @@ html[data-theme='dark'] .via-white\/to-white { --tw-gradient-stops: var(--tw-gra
 .from-white { --tw-gradient-from: var(--panel) var(--tw-gradient-from-position); }
 .hover\:bg-gray-50:hover { background-color: var(--panel-subtle); }
 .hover\:bg-primary-50:hover { background-color: var(--accent-soft); }
+.hover\:bg-primary-500:hover { background-color: var(--accent-hover); }
 .hover\:bg-primary-500:hover { background-color: color-mix(in srgb, var(--accent) 88%, var(--panel)); }
 .hover\:bg-primary\/20:hover { background-color: var(--accent-soft); }
+.hover\:bg-red-500:hover { background-color: var(--red); }
 .hover\:bg-red-500:hover { background-color: color-mix(in srgb, var(--red) 88%, var(--panel)); }
 .hover\:bg-red-700:hover { background-color: var(--red); }
 .hover\:bg-rose-50:hover { background-color: var(--red-soft); }
@@ -432,8 +464,10 @@ html[data-theme='dark'] .via-white\/to-white { --tw-gradient-stops: var(--tw-gra
 .hover\:bg-slate-50\/70:hover { background-color: var(--panel-subtle); }
 .hover\:bg-slate-50\/80:hover { background-color: var(--panel-subtle); }
 .hover\:bg-white:hover { background-color: var(--panel); }
+.hover\:bg-white\/15:hover { background-color: rgba(255, 255, 255, 0.15); }
 .hover\:bg-white\/15:hover { background-color: color-mix(in srgb, var(--panel) 15%, transparent); }
 .hover\:border-gray-300:hover { border-color: var(--border-strong); }
+.hover\:border-primary\/20:hover { border-color: rgba(79, 70, 229, 0.35); }
 .hover\:border-primary\/20:hover { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .hover\:border-slate-300:hover { border-color: var(--border-strong); }
 .hover\:from-primary\/10:hover { --tw-gradient-from: var(--accent) var(--tw-gradient-from-position); }
@@ -448,11 +482,15 @@ html[data-theme='dark'] .via-white\/to-white { --tw-gradient-stops: var(--tw-gra
 .hover\:text-slate-800:hover { color: var(--text); }
 .hover\:to-violet-50:hover { --tw-gradient-to: var(--accent-soft) var(--tw-gradient-to-position); }
 .hover\:to-white:hover { --tw-gradient-to: var(--panel-subtle) var(--tw-gradient-to-position); }
+.ring-emerald-100 { --tw-ring-color: rgba(22, 163, 74, 0.3); }
 .ring-emerald-100 { --tw-ring-color: color-mix(in srgb, var(--green) 30%, transparent); }
 .ring-gray-300 { --tw-ring-color: var(--border); }
+.ring-orange-100 { --tw-ring-color: rgba(217, 119, 6, 0.3); }
 .ring-orange-100 { --tw-ring-color: color-mix(in srgb, var(--amber) 30%, transparent); }
 .ring-primary\/20 { --tw-ring-color: var(--accent); }
+.ring-rose-200 { --tw-ring-color: rgba(220, 38, 38, 0.3); }
 .ring-rose-200 { --tw-ring-color: color-mix(in srgb, var(--red) 30%, transparent); }
+.ring-sky-100 { --tw-ring-color: rgba(2, 132, 199, 0.3); }
 .ring-sky-100 { --tw-ring-color: color-mix(in srgb, var(--blue) 30%, transparent); }
 .ring-slate-200 { --tw-ring-color: var(--border); }
 .text-amber-500 { color: var(--amber); }
@@ -500,3 +538,6 @@ html[data-theme='dark'] .via-white\/to-white { --tw-gradient-stops: var(--tw-gra
 
 /* segmented 激活态统一为主色 (原 bg-slate-900 深色胶囊在浅色主题里是唯一异色块) */
 .bg-slate-900 { background-color: var(--accent); }
+
+/* 视口高度: 旧浏览器退回 100vh, 支持 dvh 的移动浏览器使用动态视口 (避免地址栏遮挡) */
+.ek-app-shell { height: 100vh; height: 100dvh; }

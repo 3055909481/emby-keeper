@@ -766,7 +766,7 @@ onUnmounted(() => {
     <!-- 新增/编辑表单 -->
     <div v-if="formOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" @click="formOpen = false" />
-      <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[22px] border border-slate-200/80 bg-white p-6 shadow-[0_30px_80px_-30px_rgba(15,23,42,0.6)]">
+      <div class="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[22px] border border-slate-200/80 bg-white p-4 shadow-[0_30px_80px_-30px_rgba(15,23,42,0.6)] sm:p-6">
         <div class="mb-4 flex items-center justify-between">
           <h3 class="text-base font-semibold text-slate-900">
             {{ editingName ? `编辑 ${editingName}` : '新增监控/抢注频道' }}

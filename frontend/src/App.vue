@@ -154,7 +154,7 @@ const logout = async () => {
     </div>
 
     <!-- Main content area -->
-    <div class="flex h-dvh min-w-0 flex-col xl:pl-60">
+    <div class="ek-app-shell flex min-w-0 flex-col xl:pl-60">
       <!-- Mobile header -->
       <div class="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-x-4 border-b border-[var(--border)] bg-[var(--panel)] px-4 sm:h-14 sm:px-6 xl:hidden">
         <button type="button" class="-m-2.5 p-2.5 text-[var(--text-2)]" @click="sidebarOpen = true">
@@ -166,7 +166,7 @@ const logout = async () => {
       </div>
 
       <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div class="mx-auto w-full min-w-0 max-w-6xl p-4 sm:p-6 xl:p-8">
+        <div class="mx-auto w-full min-w-0 max-w-[1920px] px-4 py-4 sm:px-6 sm:py-6 xl:px-7 xl:py-7">
           <router-view />
         </div>
       </main>

@@ -136,6 +136,9 @@ const overviewError = ref('')
 const overviewUpdatedAt = ref('')
 const nowMs = ref(Date.now())
 let nowTimer: number | undefined
+let overviewRetried = false
+
+const overviewPending = computed(() => overviewLoading.value && !overview.value)
 
 const refreshing = computed(() => loading.value || overviewLoading.value)
 
@@ -274,6 +277,13 @@ const fetchOverview = async () => {
       overviewRes.status === 'rejected'
         ? logger.message(overviewRes.reason, '概览数据加载失败，请稍后重试')
         : ''
+    // 后端刚启动时可能尚未就绪: 首次失败自动重试一次, 避免页面停在空数据
+    if (overviewRes.status === 'rejected' && !overviewRetried) {
+      overviewRetried = true
+      window.setTimeout(() => {
+        void fetchOverview()
+      }, 1500)
+    }
   } finally {
     overviewLoading.value = false
   }
@@ -596,21 +606,21 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- KPI 卡片 -->
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <div class="flex flex-col rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-4 py-4">
-        <div class="flex items-center justify-between gap-2">
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div class="flex flex-col rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-3 py-3 sm:px-4 sm:py-4">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <span class="text-xs font-medium text-[var(--text-2)]">今日签到</span>
           <span
             :class="[
               'inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium',
-              toneText(pillTone(checkinPill.variant)),
+              toneText(pillTone(overviewPending ? 'default' : checkinPill.variant)),
             ]"
           >
-            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ checkinPill.label }}
+            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ overviewPending ? '加载中' : checkinPill.label }}
           </span>
         </div>
-        <p class="mt-2 text-[26px] font-semibold leading-8 tracking-tight tabular-nums text-[var(--text)]">
-          {{ checkinValue }}
+        <p class="mt-2 text-[21px] font-semibold leading-7 tracking-tight tabular-nums sm:text-[26px] sm:leading-8 text-[var(--text)]">
+          {{ overviewPending ? '…' : checkinValue }}
         </p>
         <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--text-3)]">
           <template v-if="checkinCard">
@@ -624,24 +634,24 @@ onBeforeUnmount(() => {
               去查看
             </button>
           </template>
-          <span v-else>暂无数据</span>
+          <span v-else>{{ overviewPending ? '正在加载…' : '暂无数据' }}</span>
         </p>
       </div>
 
-      <div class="flex flex-col rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-4 py-4">
-        <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-col rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-3 py-3 sm:px-4 sm:py-4">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <span class="text-xs font-medium text-[var(--text-2)]">Emby 保活</span>
           <span
             :class="[
               'inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium',
-              toneText(pillTone(embyPill.variant)),
+              toneText(pillTone(overviewPending ? 'default' : embyPill.variant)),
             ]"
           >
-            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ embyPill.label }}
+            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ overviewPending ? '加载中' : embyPill.label }}
           </span>
         </div>
-        <p class="mt-2 text-[26px] font-semibold leading-8 tracking-tight tabular-nums text-[var(--text)]">
-          {{ embyValue }}
+        <p class="mt-2 text-[21px] font-semibold leading-7 tracking-tight tabular-nums sm:text-[26px] sm:leading-8 text-[var(--text)]">
+          {{ overviewPending ? '…' : embyValue }}
         </p>
         <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--text-3)]">
           <template v-if="embyCard">
@@ -655,27 +665,27 @@ onBeforeUnmount(() => {
               去查看
             </button>
           </template>
-          <span v-else>暂无数据</span>
+          <span v-else>{{ overviewPending ? '正在加载…' : '暂无数据' }}</span>
         </p>
       </div>
 
-      <div class="flex flex-col rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-4 py-4">
-        <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-col rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-3 py-3 sm:px-4 sm:py-4">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <span class="text-xs font-medium text-[var(--text-2)]">进行中的抢注</span>
           <span
             :class="[
               'inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium',
-              toneText(pillTone(registerPill.variant)),
+              toneText(pillTone(overviewPending ? 'default' : registerPill.variant)),
             ]"
           >
-            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ registerPill.label }}
+            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ overviewPending ? '加载中' : registerPill.label }}
           </span>
         </div>
-        <p class="mt-2 text-[26px] font-semibold leading-8 tracking-tight tabular-nums text-[var(--text)]">
-          {{ registerValue }}
+        <p class="mt-2 text-[21px] font-semibold leading-7 tracking-tight tabular-nums sm:text-[26px] sm:leading-8 text-[var(--text)]">
+          {{ overviewPending ? '…' : registerValue }}
         </p>
         <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--text-3)]">
-          <span class="min-w-0 truncate">{{ registerSub }}</span>
+          <span class="min-w-0 truncate">{{ overviewPending ? '正在加载…' : registerSub }}</span>
           <button
             type="button"
             class="font-medium text-[var(--accent)] hover:underline"
@@ -686,26 +696,26 @@ onBeforeUnmount(() => {
         </p>
       </div>
 
-      <div class="flex flex-col rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-4 py-4">
-        <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-col rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-3 py-3 sm:px-4 sm:py-4">
+        <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <span class="text-xs font-medium text-[var(--text-2)]">AI 视觉服务</span>
           <span
             :class="[
               'inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium',
-              toneText(pillTone(aiPill.variant)),
+              toneText(pillTone(overviewPending ? 'default' : aiPill.variant)),
             ]"
           >
-            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ aiPill.label }}
+            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>{{ overviewPending ? '加载中' : aiPill.label }}
           </span>
         </div>
         <p
-          class="mt-2 truncate text-[20px] font-semibold leading-8 tracking-tight text-[var(--text)]"
+          class="mt-2 truncate text-[16px] font-semibold leading-7 tracking-tight text-[var(--text)] sm:text-[20px] sm:leading-8"
           :title="aiModel"
         >
-          {{ aiModel }}
+          {{ overviewPending ? '…' : aiModel }}
         </p>
         <p class="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--text-3)]">
-          <span>{{ aiSub }}</span>
+          <span>{{ overviewPending ? '正在加载…' : aiSub }}</span>
           <button
             type="button"
             class="font-medium text-[var(--accent)] hover:underline"
