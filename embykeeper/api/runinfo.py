@@ -176,16 +176,18 @@ def _all_run_ids() -> Set[str]:
 
 
 def _all_contexts() -> List[RunContext]:
-    contexts: List[RunContext] = []
-    for rid in _all_run_ids():
-        ctx = RunContext.get(rid)
-        if ctx:
-            contexts.append(ctx)
-    return contexts
+    return RunContext.list_all()
+
+
+def _is_task_context(ctx: RunContext) -> bool:
+    """是否为可见的任务记录: 排除 CATAGORY 分类容器与无描述/无开始时间的空壳记录."""
+    if ctx.status == RunStatus.CATAGORY:
+        return False
+    return bool(ctx.description or ctx.start_time)
 
 
 @router.get("/runinfo")
-async def list_top_level_runs(
+def list_top_level_runs(
     status: Optional[str] = Query(None, description="Comma-separated status names or numeric codes"),
     start_time_min: Optional[datetime] = None,
     start_time_max: Optional[datetime] = None,
@@ -198,11 +200,9 @@ async def list_top_level_runs(
 ):
     try:
         statuses = _parse_status_filter(status)
-        contexts: List[RunContext] = []
-        for rid in _all_run_ids():
-            ctx = RunContext.get(rid)
-            if ctx and (not ctx.parent_ids):
-                contexts.append(ctx)
+        contexts: List[RunContext] = [
+            ctx for ctx in RunContext.list_all() if (not ctx.parent_ids) and _is_task_context(ctx)
+        ]
 
         filtered = [
             ctx
@@ -228,16 +228,11 @@ async def list_top_level_runs(
 
 
 @router.get("/runinfo/running")
-async def list_running_tasks():
+def list_running_tasks():
     try:
         running = []
-        keys = cache.find_by_prefix("runinfo.")
-        for key in keys:
-            if key.startswith("runinfo.children."):
-                continue
-            rid = key.replace("runinfo.", "")
-            ctx = RunContext.get(rid)
-            if ctx and ctx.status in [RunStatus.PENDING, RunStatus.INITIALIZING, RunStatus.RUNNING]:
+        for ctx in RunContext.list_all():
+            if ctx.status in [RunStatus.PENDING, RunStatus.INITIALIZING, RunStatus.RUNNING]:
                 running.append(
                     {
                         "id": ctx.id,
@@ -252,7 +247,7 @@ async def list_running_tasks():
 
 
 @router.get("/runinfo/logs")
-async def get_logs(
+def get_logs(
     limit: int = 100,
     include_children: bool = True,
     level: Optional[str] = None,
@@ -260,19 +255,9 @@ async def get_logs(
 ):
     try:
         logs: List[dict] = []
-        run_ids: List[str] = []
-        keys = cache.find_by_prefix("runinfo.")
-        for key in keys:
-            if not key.startswith("runinfo.children."):
-                run_ids.append(key.replace("runinfo.", ""))
-
-        runs: List[RunContext] = []
-        for rid in run_ids[-limit:]:
-            ctx = RunContext.get(rid)
-            if ctx:
-                runs.append(ctx)
-
-        runs.sort(key=lambda x: _sort_datetime(x.start_time), reverse=True)
+        runs: List[RunContext] = sorted(
+            RunContext.list_all(), key=lambda x: _sort_datetime(x.start_time), reverse=True
+        )[:limit]
 
         seen_log_keys: Set[tuple] = set()
         for run in runs[:limit]:
@@ -310,7 +295,7 @@ async def get_logs(
 
 
 @router.get("/runinfo/{run_id}")
-async def get_run(run_id: str):
+def get_run(run_id: str):
     try:
         ctx = RunContext.get(run_id)
         if not ctx:
@@ -323,7 +308,7 @@ async def get_run(run_id: str):
 
 
 @router.get("/runinfo/{parent_id}/children")
-async def list_children_runs(
+def list_children_runs(
     parent_id: str,
     status: Optional[str] = Query(None, description="Comma-separated status names or numeric codes"),
     start_time_min: Optional[datetime] = None,
@@ -379,7 +364,7 @@ async def stream_logs(
         while True:
             try:
                 # reuse get_logs logic with higher limit
-                logs_data = await get_logs(
+                logs_data = get_logs(
                     limit=200,
                     include_children=include_children,
                     level=level,
@@ -406,9 +391,11 @@ async def stream_logs(
 
 
 @router.get("/runinfo/summary")
-async def get_run_summary():
+def get_run_summary():
     try:
-        top_level_runs = [ctx for ctx in _all_contexts() if not ctx.parent_ids]
+        top_level_runs = [
+            ctx for ctx in RunContext.list_all() if (not ctx.parent_ids) and _is_task_context(ctx)
+        ]
         top_level_runs.sort(key=lambda ctx: _sort_datetime(ctx.start_time), reverse=True)
 
         summary = {
@@ -438,7 +425,7 @@ async def get_run_summary():
 
 
 @router.get("/runinfo/{run_id}/logs")
-async def get_run_logs(run_id: str, include_children: bool = True, limit: Optional[int] = None):
+def get_run_logs(run_id: str, include_children: bool = True, limit: Optional[int] = None):
     try:
         ctx = RunContext.get(run_id)
         if not ctx:

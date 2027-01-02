@@ -25,11 +25,13 @@ _running_runs: Dict[str, RunContext] = {}
 
 # 运行历史体积与解析成本控制:
 # - 单个任务持久化时只保留末尾日志 (控制 cache.json 体积与 list_all 反序列化开销)
-# - 历史任务超过阈值时裁剪最旧的记录
+# - 历史任务超过阈值时分层裁剪: 分类空壳直接清, 子任务与顶层任务各保留最近 N 条
+#   (绝不把顶层可见记录与大量子任务混排裁剪, 避免顶层历史被挤掉)
 # - list_all 对历史任务解析结果做短 TTL 内存缓存 (运行中任务始终取实时对象)
 _MAX_SAVED_LOGS = 400
-_RUN_HISTORY_KEEP = 100
-_RUN_HISTORY_PRUNE_AT = 150
+_RUN_HISTORY_PRUNE_AT = 400
+_RUN_CHILD_KEEP = 150
+_RUN_TOP_KEEP = 150
 _LIST_CACHE_TTL = 2.0
 _history_cache: Optional[List[RunContext]] = None
 _history_cache_ts: float = 0.0
@@ -124,6 +126,10 @@ class RunContext(BaseModel):
                 logger.remove(self._handler_id)
             except ValueError:
                 pass
+
+        # 分类容器 (CATAGORY) 不是可运行任务 (无描述/无时间的父级分组), 不写入任务历史
+        if self.status == RunStatus.CATAGORY:
+            return self
 
         # 保存到缓存
         self.save()
@@ -252,24 +258,45 @@ class RunContext(BaseModel):
 
     @classmethod
     def _prune_history(cls):
-        """裁剪过旧的历史任务记录, 控制缓存体积 (仅在数量超过阈值时执行)."""
+        """分层裁剪历史记录, 控制缓存体积 (仅在总量超过阈值时执行).
+
+        - 分类空壳 (无 parent_ids 且状态为 CATAGORY): 直接清理
+        - 子任务 (有 parent_ids): 仅保留最近 _RUN_CHILD_KEEP 条
+        - 顶层任务 (无 parent_ids): 单独保留最近 _RUN_TOP_KEEP 条, 不会被子任务挤掉
+        """
         keys = [key for key in cache.find_by_prefix("runinfo.") if not key.startswith("runinfo.children.")]
         if len(keys) <= _RUN_HISTORY_PRUNE_AT:
             return
-        items = []
+        tops, children, zombies = [], [], []
+        catagory_value = int(RunStatus.CATAGORY)
         for key in keys:
             run_id = key.replace("runinfo.", "")
             raw = cache.get(key)
             ts = ""
+            parent_ids = []
+            status = None
             if isinstance(raw, str):
                 try:
                     data = json.loads(raw)
                     ts = str(data.get("end_time") or data.get("start_time") or "")
+                    parent_ids = data.get("parent_ids") or []
+                    status = data.get("status")
                 except (ValueError, TypeError):
-                    ts = ""
-            items.append((ts, run_id))
-        items.sort(reverse=True)
-        for _, run_id in items[_RUN_HISTORY_KEEP:]:
+                    pass
+            if not parent_ids and status == catagory_value:
+                zombies.append(run_id)
+            elif parent_ids:
+                children.append((ts, run_id))
+            else:
+                tops.append((ts, run_id))
+        children.sort(reverse=True)
+        tops.sort(reverse=True)
+        to_delete = list(zombies)
+        to_delete.extend(run_id for _, run_id in children[_RUN_CHILD_KEEP:])
+        to_delete.extend(run_id for _, run_id in tops[_RUN_TOP_KEEP:])
+        if not to_delete:
+            return
+        for run_id in to_delete:
             if run_id in _running_runs:
                 continue
             cache.delete(f"runinfo.{run_id}")
@@ -381,4 +408,14 @@ class RunContext(BaseModel):
         ctx = cls.prepare(description=description, parent_ids=parent_ids)
         if status:
             ctx.set(status)
+        if status == RunStatus.CATAGORY:
+            # 分类容器不是可运行任务: 不驻留运行中列表, 立即释放日志 handler,
+            # 否则每次调度计算 next_time 都会泄漏一个 ctx 与一个全局 loguru handler.
+            _running_runs.pop(ctx.id, None)
+            if ctx._handler_id is not None:
+                try:
+                    logger.remove(ctx._handler_id)
+                except ValueError:
+                    pass
+                ctx._handler_id = None
         return ctx
