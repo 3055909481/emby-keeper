@@ -305,6 +305,14 @@ const displayHostname = (account: EmbyAccountItem) => {
   }
 }
 
+const displaySiteName = (account: EmbyAccountItem) => {
+  return account.name?.trim() || account.site_title?.trim() || displayHostname(account)
+}
+
+const displaySiteUrl = (account: EmbyAccountItem) => {
+  return (account.url || '').trim() || displayHostname(account)
+}
+
 const accountKey = (account: EmbyAccountItem) => account.id
 
 const openDeleteDialog = (account: EmbyAccountItem) => {
@@ -1027,12 +1035,12 @@ watch([detailOpen, detailTab, testRunId, formTestActive], () => {
         >
           <div class="mb-4 flex items-center justify-between gap-4">
             <div class="flex min-w-0 items-center gap-3">
-              <div class="flex h-12 w-12 items-center justify-center rounded-[20px] bg-gradient-to-br from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/20">
-                <TvIcon class="w-6 h-6 text-white" />
+              <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]">
+                <TvIcon class="h-5 w-5" />
               </div>
               <div class="min-w-0">
-                <div class="truncate font-semibold text-slate-900">{{ displayHostname(account) }}</div>
-                <div class="mt-0.5 truncate text-xs text-slate-500">{{ account.card_subtitle || account.username }}</div>
+                <div class="truncate font-semibold text-slate-900">{{ displaySiteName(account) }}</div>
+                <div class="mt-0.5 truncate font-mono text-xs text-slate-500">{{ displaySiteUrl(account) }}</div>
               </div>
             </div>
           </div>
@@ -1523,8 +1531,8 @@ watch([detailOpen, detailTab, testRunId, formTestActive], () => {
 
                 <div class="space-y-4 px-6 py-5">
                   <div class="rounded-[20px] border border-slate-200 bg-slate-50 px-4 py-4 text-sm">
-                    <p class="font-medium text-slate-900">{{ pendingDeleteAccount ? displayHostname(pendingDeleteAccount) : '-' }}</p>
-                    <p class="mt-1 text-slate-500">{{ pendingDeleteAccount?.card_subtitle || pendingDeleteAccount?.username }}</p>
+                    <p class="font-medium text-slate-900">{{ pendingDeleteAccount ? displaySiteName(pendingDeleteAccount) : '-' }}</p>
+                    <p class="mt-1 font-mono text-xs text-slate-500">{{ pendingDeleteAccount ? displaySiteUrl(pendingDeleteAccount) : '-' }}</p>
                     <p class="mt-2 break-all text-xs text-slate-400">{{ pendingDeleteAccount?.url }}</p>
                   </div>
 
