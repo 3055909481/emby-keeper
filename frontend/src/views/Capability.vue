@@ -115,7 +115,7 @@ onMounted(load)
 
 <template>
   <div class="space-y-8">
-    <section class="overflow-hidden rounded-[30px] border border-slate-200/80 bg-gradient-to-br from-white via-slate-50 to-slate-100 shadow-[0_20px_60px_-32px_rgba(15,23,42,0.35)]">
+    <section class="ek-hero overflow-hidden">
       <div class="flex min-w-0 flex-col gap-4 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-6 xl:px-8">
         <div class="max-w-2xl space-y-2">
           <p class="text-xs font-semibold uppercase tracking-[0.22em] text-primary-600">Capability Services</p>

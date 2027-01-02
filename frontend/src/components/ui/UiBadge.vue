@@ -8,25 +8,25 @@ const props = defineProps<{
 
 const variantClass = computed(() => {
   switch (props.variant) {
-    case 'success': return 'bg-green-50 text-green-700 ring-green-600/20'
-    case 'warning': return 'bg-yellow-50 text-yellow-800 ring-yellow-600/20'
-    case 'error': return 'bg-red-50 text-red-700 ring-red-600/10'
-    case 'info': return 'bg-blue-50 text-blue-700 ring-blue-700/10'
-    default: return 'bg-gray-50 text-gray-600 ring-gray-500/10'
+    case 'success': return 'bg-[var(--green-soft)] text-[var(--green)]'
+    case 'warning': return 'bg-[var(--amber-soft)] text-[var(--amber)]'
+    case 'error': return 'bg-[var(--red-soft)] text-[var(--red)]'
+    case 'info': return 'bg-[var(--blue-soft)] text-[var(--blue)]'
+    default: return 'bg-[var(--panel-hover)] text-[var(--text-2)] border border-[var(--border)]'
   }
 })
 
 const sizeClass = computed(() => {
   switch (props.size) {
-    case 'sm': return 'px-1.5 py-0.5 text-xs'
-    case 'lg': return 'px-2.5 py-1 text-sm'
-    default: return 'px-2 py-1 text-xs'
+    case 'sm': return 'px-2 py-0.5 text-[11px]'
+    case 'lg': return 'px-2.5 py-1 text-xs'
+    default: return 'px-2 py-0.5 text-xs'
   }
 })
 </script>
 
 <template>
-  <span :class="['inline-flex w-fit items-center self-start rounded-full font-medium ring-1 ring-inset', variantClass, sizeClass]">
+  <span :class="['inline-flex w-fit items-center self-start rounded-[5px] font-medium leading-5', variantClass, sizeClass]">
     <slot />
   </span>
 </template>

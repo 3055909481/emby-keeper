@@ -92,8 +92,8 @@ const logout = async () => {
               <!-- Mobile Sidebar -->
               <div class="ek-glass flex grow flex-col gap-y-4 overflow-y-auto border-r border-slate-200/80 bg-white px-4 pb-4">
                 <div class="flex items-center gap-3 px-2 pb-2 pt-5">
-                  <div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-sm font-bold text-white shadow-[0_6px_14px_-6px_rgba(79,70,229,0.8)]">EK</div>
-                  <div><b class="text-sm leading-4">Embykeeper</b><span class="block text-[11px] text-slate-400">管理面板</span></div>
+                  <div class="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-[var(--accent)] text-xs font-bold text-white">EK</div>
+                  <div><b class="text-sm leading-4 text-[var(--text)]">Emby Keeper</b><span class="block text-[11px] text-[var(--text-3)]">自动化保活面板</span></div>
                 </div>
                 <nav class="mt-2 flex flex-1 flex-col">
                   <template v-for="group in navGroups" :key="group.label">
@@ -123,29 +123,29 @@ const logout = async () => {
     </TransitionRoot>
 
     <!-- Static sidebar for desktop -->
-    <div class="ek-glass fixed inset-y-0 left-0 z-50 hidden w-60 flex-col border-r border-slate-200/80 bg-white/85 xl:flex">
+    <div class="fixed inset-y-0 left-0 z-50 hidden w-60 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] xl:flex">
       <div class="flex flex-col px-3 pb-4">
         <div class="flex items-center gap-3 px-2 pb-3 pt-6">
-          <div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 text-sm font-bold text-white shadow-[0_6px_14px_-6px_rgba(79,70,229,0.8)]">EK</div>
-          <div><b class="text-[15px] leading-4 tracking-tight text-slate-900">Embykeeper</b><span class="block text-[11px] text-slate-400">管理面板</span></div>
+          <div class="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] bg-[var(--accent)] text-xs font-bold text-white">EK</div>
+          <div><b class="text-[14.5px] leading-4 tracking-tight text-[var(--text)]">Emby Keeper</b><span class="block text-[11px] text-[var(--text-3)]">自动化保活面板</span></div>
         </div>
         <nav class="flex flex-1 flex-col overflow-y-auto">
           <template v-for="group in navGroups" :key="group.label">
             <p class="ek-nav-group">{{ group.label }}</p>
-            <ul role="list" class="mb-1 space-y-1">
+            <ul role="list" class="mb-1 space-y-0.5">
               <li v-for="item in group.items" :key="item.name">
                 <router-link :to="item.href" :class="['ek-nav', isActive(item.href) && 'active']">
-                  <component :is="item.icon" class="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                  <component :is="item.icon" class="h-4 w-4 shrink-0" aria-hidden="true" />
                   {{ item.name }}
                 </router-link>
               </li>
             </ul>
           </template>
-          <div class="mt-auto flex items-center justify-between border-t border-slate-200/80 px-1 pb-1 pt-3">
+          <div class="mt-auto flex items-center justify-between border-t border-[var(--border)] px-1 pb-1 pt-3">
             <EkThemeToggle />
-            <span class="text-[11px] text-slate-400">{{ theme === 'dark' ? '深色模式' : '浅色模式' }}</span>
-            <button @click="logout" class="flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium text-red-600 hover:bg-rose-50">
-              <ArrowRightOnRectangleIcon class="h-[18px] w-[18px]" aria-hidden="true" />
+            <span class="text-[11px] text-[var(--text-3)]">{{ theme === 'dark' ? '深色模式' : '浅色模式' }}</span>
+            <button @click="logout" class="flex items-center gap-1.5 rounded-[7px] px-2.5 py-2 text-xs font-medium text-red-500 hover:bg-[var(--red-soft)]">
+              <ArrowRightOnRectangleIcon class="h-4 w-4" aria-hidden="true" />
               退出
             </button>
           </div>
@@ -156,17 +156,17 @@ const logout = async () => {
     <!-- Main content area -->
     <div class="flex h-dvh min-w-0 flex-col xl:pl-60">
       <!-- Mobile header -->
-      <div class="ek-glass sticky top-0 z-40 flex h-14 shrink-0 items-center gap-x-4 border-b border-slate-200/80 bg-white/85 px-4 sm:h-16 sm:px-6 xl:hidden">
-        <button type="button" class="-m-2.5 p-2.5 text-slate-600" @click="sidebarOpen = true">
+      <div class="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-x-4 border-b border-[var(--border)] bg-[var(--panel)] px-4 sm:h-14 sm:px-6 xl:hidden">
+        <button type="button" class="-m-2.5 p-2.5 text-[var(--text-2)]" @click="sidebarOpen = true">
           <span class="sr-only">打开导航菜单</span>
           <Bars3Icon class="h-6 w-6" aria-hidden="true" />
         </button>
-        <div class="flex-1 text-sm font-semibold leading-6 text-slate-900">Embykeeper</div>
+        <div class="flex-1 text-sm font-semibold leading-6 text-[var(--text)]">Emby Keeper</div>
         <EkThemeToggle />
       </div>
 
       <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div class="mx-auto w-full min-w-0 max-w-7xl p-4 sm:p-6 xl:p-8">
+        <div class="mx-auto w-full min-w-0 max-w-6xl p-4 sm:p-6 xl:p-8">
           <router-view />
         </div>
       </main>

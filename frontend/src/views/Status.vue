@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="space-y-6">
-    <section class="overflow-hidden rounded-[30px] border border-slate-200/80 bg-[radial-gradient(circle_at_top_left,_rgba(99,102,241,0.28),_transparent_32%),linear-gradient(135deg,_#0f172a_0%,_#111827_44%,_#1e293b_100%)] shadow-[0_28px_90px_-40px_rgba(15,23,42,0.7)]">
+    <section class="ek-hero-dark overflow-hidden">
       <div class="space-y-5 px-4 py-5 sm:space-y-6 sm:px-6 sm:py-6 xl:px-8">
         <div class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-primary-100 backdrop-blur-sm">
           <CpuChipIcon class="h-4 w-4" aria-hidden="true" />

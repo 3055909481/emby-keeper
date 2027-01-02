@@ -639,7 +639,7 @@ fetchSites()
 
 <template>
   <div class="space-y-8">
-    <section class="overflow-hidden rounded-[30px] border border-slate-200/80 bg-gradient-to-br from-white via-slate-50 to-slate-100 shadow-[0_20px_60px_-32px_rgba(15,23,42,0.35)]">
+    <section class="ek-hero overflow-hidden">
       <div class="px-4 py-5 sm:px-6 sm:py-6 xl:px-8">
         <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div class="min-w-0 flex-1 space-y-3">

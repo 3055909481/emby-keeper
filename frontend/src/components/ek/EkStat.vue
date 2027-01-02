@@ -13,24 +13,24 @@ withDefaults(
 )
 
 const toneIconClass: Record<string, string> = {
-  blue: 'bg-sky-50 text-sky-600',
-  green: 'bg-emerald-50 text-emerald-600',
-  red: 'bg-rose-50 text-rose-600',
-  amber: 'bg-amber-50 text-amber-600',
-  purple: 'bg-primary-50 text-primary-600',
+  blue: 'bg-[var(--blue-soft)] text-[var(--blue)]',
+  green: 'bg-[var(--green-soft)] text-[var(--green)]',
+  red: 'bg-[var(--red-soft)] text-[var(--red)]',
+  amber: 'bg-[var(--amber-soft)] text-[var(--amber)]',
+  purple: 'bg-[var(--accent-soft)] text-[var(--accent)]',
 }
 </script>
 
 <template>
-  <div class="relative overflow-hidden rounded-[18px] border border-slate-200/80 bg-white/90 px-4 py-4 shadow-[0_14px_34px_-24px_rgba(15,23,42,0.35)]">
+  <div class="rounded-[10px] border border-[var(--border)] bg-[var(--panel)] px-4 py-4">
     <div class="flex items-center justify-between gap-2">
-      <span class="text-xs text-slate-500">{{ label }}</span>
-      <span v-if="icon" :class="['grid h-9 w-9 place-items-center rounded-xl', toneIconClass[tone]]">
-        <component :is="icon" class="h-5 w-5" aria-hidden="true" />
+      <span class="text-xs font-medium text-[var(--text-2)]">{{ label }}</span>
+      <span v-if="icon" :class="['grid h-8 w-8 place-items-center rounded-[8px]', toneIconClass[tone]]">
+        <component :is="icon" class="h-4 w-4" aria-hidden="true" />
       </span>
     </div>
-    <p class="mt-2 text-[26px] font-bold leading-8 tracking-tight text-slate-900">{{ value }}</p>
-    <p v-if="sub" class="mt-1 text-xs text-slate-400">{{ sub }}</p>
+    <p class="mt-2 text-[26px] font-semibold leading-8 tracking-tight text-[var(--text)]">{{ value }}</p>
+    <p v-if="sub" class="mt-1 text-xs text-[var(--text-3)]">{{ sub }}</p>
     <slot />
   </div>
 </template>

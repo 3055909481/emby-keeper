@@ -41,15 +41,15 @@ const variantClass = computed(() => {
 
   switch (props.variant) {
     case 'outline':
-      return 'bg-white text-gray-900 border border-gray-300 hover:bg-gray-50 focus-visible:ring-gray-300 shadow-sm'
+      return 'bg-[var(--panel)] text-[var(--text)] border border-[var(--border-strong)] hover:bg-[var(--panel-hover)]'
     case 'danger':
-      return 'bg-red-600 text-white border border-transparent hover:bg-red-500 focus-visible:ring-red-600 shadow-sm'
+      return 'bg-red-600 text-white border border-transparent hover:bg-red-500'
     case 'secondary':
-      return 'bg-gray-100 text-gray-900 border border-transparent hover:bg-gray-200 focus-visible:ring-gray-200'
+      return 'bg-[var(--panel-subtle)] text-[var(--text)] border border-[var(--border-strong)] hover:bg-[var(--panel-hover)]'
     case 'ghost':
-      return 'text-gray-700 bg-transparent hover:bg-gray-100 focus-visible:ring-gray-200'
+      return 'text-[var(--text-2)] bg-transparent hover:bg-[var(--panel-hover)] hover:text-[var(--text)]'
     default:
-      return 'bg-primary-600 text-white border border-transparent hover:bg-primary-500 focus-visible:ring-primary-600 shadow-sm'
+      return 'bg-[var(--accent)] text-white border border-transparent hover:bg-[var(--accent-hover)]'
   }
 })
 </script>
@@ -58,7 +58,7 @@ const variantClass = computed(() => {
   <button
     :disabled="disabled || loading"
     :class="[
-      'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-2xl font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 [&>svg]:shrink-0',
+      'inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 [&>svg]:shrink-0',
       'disabled:cursor-not-allowed',
       sizeClass,
       variantClass,
